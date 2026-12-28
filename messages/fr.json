@@ -379,6 +379,21 @@
       "workShare": "Permis de travail & EIMT",
       "studyShare": "Permis d'études & CAQ",
       "appealShare": "Parrainages & Appels"
+    },
+    "newMatterModal": {
+      "title": "Ouvrir un nouveau dossier",
+      "subtitle": "Rattachez le mandat à la fiche du client : les pièces et les échéances du programme sont posées automatiquement.",
+      "client": "Client",
+      "clientHint": "Le client n'a pas encore de fiche ?",
+      "createClient": "Créer sa fiche dans Clients",
+      "program": "Programme d'immigration",
+      "programPlaceholder": "Choisissez un programme…",
+      "rcic": "CRIC responsable",
+      "rcicLicense": "permis CICC",
+      "rcicMissing": "Titulaire non renseigné — complétez le profil du cabinet",
+      "cancel": "Annuler",
+      "saving": "Ouverture…",
+      "submit": "Créer le dossier"
     }
   },
   "Clients": {
@@ -432,10 +447,6 @@
     "subtitle": "Toutes les factures du cabinet, tous dossiers confondus.",
     "searchPlaceholder": "Rechercher un numéro, un client ou un dossier…",
     "newInvoice": "Nouvelle facture",
-    "chooseMatterTitle": "Dans quel dossier ?",
-    "chooseMatterWhy": "Une facture appartient toujours à un dossier : c'est lui qui porte le client, le programme et les taxes applicables. Choisissez-le, et vous serez conduit à son onglet Facturation.",
-    "chooseMatterSearch": "Rechercher un dossier ou un client…",
-    "noMatter": "Aucun dossier au cabinet. Créez-en un depuis l'écran Dossiers.",
     "overview": {
       "billed": "Total facturé",
       "collected": "Encaissé",
@@ -472,6 +483,26 @@
     "confirm": {
       "action": "Vous êtes sur le point d'envoyer cette facture au client.",
       "draftWarning": "La facture sera émise en même temps : son numéro et son montant seront alors figés."
+    },
+    "newInvoiceModal": {
+      "title": "Nouvelle facture",
+      "subtitle": "Choisissez le client et le service facturé. Le dossier est facultatif.",
+      "close": "Fermer",
+      "client": "Client",
+      "service": "Service",
+      "servicePlaceholder": "Choisissez un service du catalogue…",
+      "description": "Libellé sur la facture",
+      "descriptionPlaceholder": "Ex. : Consultation initiale d'évaluation",
+      "amount": "Montant (avant taxes)",
+      "taxable": "Soumis aux taxes",
+      "dueOn": "Échéance de paiement",
+      "matter": "Dossier (facultatif)",
+      "matterNone": "Aucun dossier",
+      "noMatterForClient": "Ce client n'a pas de dossier",
+      "draftNote": "La facture est créée en brouillon. Les taxes sont calculées selon les taux du cabinet ; vous l'envoyez ensuite au client depuis la liste.",
+      "cancel": "Annuler",
+      "saving": "Création…",
+      "submit": "Créer la facture"
     }
   },
   "Dashboard": {
@@ -1056,5 +1087,11 @@
     "roleReadonly": "Lecture seule",
     "overdue": "En retard",
     "today": "Aujourd'hui"
+  },
+  "SelecteurClient": {
+    "placeholder": "Tapez le nom, le courriel ou le numéro du client…",
+    "change": "Changer",
+    "noClients": "Aucun client enregistré pour l'instant.",
+    "noMatch": "Aucun client ne correspond à cette recherche."
   }
 }

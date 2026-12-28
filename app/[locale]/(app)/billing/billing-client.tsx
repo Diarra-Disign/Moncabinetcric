@@ -2,11 +2,13 @@
 
 import * as React from "react"
 import { useLocale, useTranslations } from "next-intl"
-import { Eye, Send, Search, Plus, X, FolderOpen, ArrowUpRight } from "lucide-react"
+import { Eye, Send, Search, Plus, FolderOpen, ArrowUpRight } from "lucide-react"
 import { useRouter } from "@/i18n/routing"
 import type { FactureCabinet } from "@/lib/data/types"
 import { envoyerFactureAuClient } from "@/lib/data/invoice-actions"
 import { ConfirmationEnvoi } from "@/components/ui/confirmation-envoi"
+import { NouvelleFacture, type DossierFacturable } from "@/components/billing/nouvelle-facture"
+import type { ClientChoisissable } from "@/components/clients/selecteur-client"
 import { PageHeader } from "@/components/app-shell/page-header"
 import { libelleStatut, tonStatut } from "@/lib/invoices/statuts"
 import { cn } from "@/lib/utils"
@@ -23,34 +25,30 @@ import { cn } from "@/lib/utils"
  * pas. « Supprimer » annonçait une annulation qu'un simple rechargement
  * démentait. Trois messages plus dangereux qu'une panne : une panne se voit.
  *
- * La création vit désormais là où le client et le dossier sont déjà connus —
- * dans le dossier. Deux formulaires, c'eût été deux calculs de taxes, et le
- * second aurait dérivé du premier. Ce que cet écran sait faire et que le
+ * Il en crée de nouveau, mais par la MÊME action que le dossier
+ * (`creerFacture`) : un seul calcul de taxes, fait par la base, et une vraie
+ * numérotation. On y choisit un client — n'importe lequel, avec ou sans
+ * dossier — et un service du catalogue. Ce que cet écran sait faire et que le
  * dossier ne saura jamais, c'est répondre à « qui me doit de l'argent, tous
  * dossiers confondus ? ».
  */
 
-interface DossierChoisissable {
-  reference: string
-  clientNom: string
-  programme: string
-}
-
 interface BillingClientProps {
   factures: FactureCabinet[]
-  dossiers: DossierChoisissable[]
+  dossiers: DossierFacturable[]
+  clients: ClientChoisissable[]
 }
 
 type Filtre = "all" | "draft" | "issued" | "partial" | "paid" | "overdue" | "cancelled"
 
-export function BillingClient({ factures, dossiers }: BillingClientProps) {
+export function BillingClient({ factures, dossiers, clients }: BillingClientProps) {
   const t = useTranslations("Billing")
   const locale = useLocale()
   const routeur = useRouter()
 
   const [recherche, setRecherche] = React.useState("")
   const [filtre, setFiltre] = React.useState<Filtre>("all")
-  const [choixDossier, setChoixDossier] = React.useState(false)
+  const [creation, setCreation] = React.useState(false)
   const [aConfirmer, setAConfirmer] = React.useState<FactureCabinet | null>(null)
   const [resultat, setResultat] = React.useState<{ ok: boolean; message: string } | null>(null)
 
@@ -88,11 +86,6 @@ export function BillingClient({ factures, dossiers }: BillingClientProps) {
     return correspond && (filtre === "all" || f.statut === filtre)
   })
 
-  const dossiersFiltres = dossiers.filter((d) => {
-    const q = recherche.trim().toLowerCase()
-    return q === "" || d.reference.toLowerCase().includes(q) || d.clientNom.toLowerCase().includes(q)
-  })
-
   const FILTRES: Filtre[] = ["all", "draft", "issued", "partial", "overdue", "paid", "cancelled"]
 
   return (
@@ -117,7 +110,7 @@ export function BillingClient({ factures, dossiers }: BillingClientProps) {
         actions={
           <button
             type="button"
-            onClick={() => { setRecherche(""); setChoixDossier(true) }}
+            onClick={() => { setResultat(null); setCreation(true) }}
             className="inline-flex items-center gap-2 rounded-2xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground hover:bg-primary/90 cursor-pointer"
           >
             <Plus className="h-4 w-4" /> {t("newInvoice")}
@@ -248,57 +241,18 @@ export function BillingClient({ factures, dossiers }: BillingClientProps) {
         </div>
       )}
 
-      {/* ---- Choisir le dossier où la facture doit naître ---- */}
-      {choixDossier && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-[200] flex items-center justify-center bg-foreground/50 p-4">
-          <div className="flex max-h-[88vh] w-full max-w-lg flex-col rounded-2xl border border-border bg-card shadow-2xl">
-            <header className="flex items-start justify-between gap-3 border-b border-border p-5">
-              <div>
-                <h2 className="text-base font-black text-foreground">{t("chooseMatterTitle")}</h2>
-                <p className="mt-1 max-w-prose text-xs text-muted-foreground">{t("chooseMatterWhy")}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => { setChoixDossier(false); setRecherche("") }}
-                aria-label="Fermer"
-                className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted cursor-pointer"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </header>
-
-            <div className="space-y-3 overflow-y-auto p-5">
-              <input
-                value={recherche}
-                onChange={(e) => setRecherche(e.target.value)}
-                placeholder={t("chooseMatterSearch")}
-                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              />
-              {dossiersFiltres.length === 0 ? (
-                <p className="py-6 text-center text-xs italic text-muted-foreground">{t("noMatter")}</p>
-              ) : (
-                <div className="space-y-1.5">
-                  {dossiersFiltres.slice(0, 40).map((d) => (
-                    <button
-                      key={d.reference}
-                      type="button"
-                      onClick={() => routeur.push(`/matters/${encodeURIComponent(d.reference)}`)}
-                      className="flex w-full items-center justify-between gap-3 rounded-xl border border-border px-3 py-2 text-left hover:border-primary hover:bg-primary/5 cursor-pointer"
-                    >
-                      <span className="min-w-0">
-                        <span className="block text-xs font-bold text-foreground">{d.clientNom}</span>
-                        <span className="block text-[11px] text-muted-foreground">
-                          {d.reference}{d.programme ? ` · ${d.programme}` : ""}
-                        </span>
-                      </span>
-                      <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+      {/* ---- Facturer un client pour un service ---- */}
+      {creation && (
+        <NouvelleFacture
+          clients={clients}
+          dossiers={dossiers}
+          onFermer={() => setCreation(false)}
+          onCree={(message) => {
+            setCreation(false)
+            setResultat({ ok: true, message })
+            routeur.refresh()
+          }}
+        />
       )}
 
       {/* Le bouton « Envoyer » POSE l'envoi, cette fenêtre l'exécute — la même

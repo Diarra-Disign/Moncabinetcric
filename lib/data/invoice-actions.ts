@@ -3,14 +3,17 @@
 import { revalidatePath } from "next/cache"
 import { getSessionSupabase, getCurrentMember } from "@/lib/supabase/session"
 import { messageErreur } from "@/lib/data/erreurs"
+import { expressionIdentifiantHerite } from "@/lib/data/supabase/identifiant-herite"
+import { destinataireDeFacture } from "@/lib/invoices/destinataire"
 
 /**
- * Créer une facture depuis un dossier.
+ * Créer une facture, depuis un dossier ou directement pour un client.
  *
- * Client → Dossier → Facture : les deux premiers sont déjà connus quand on
- * arrive ici, et l'action ne les redemande pas. Elle relit le dossier en base
- * plutôt que de croire ce que le formulaire lui transmet — sans quoi le
- * navigateur déciderait à qui l'on facture.
+ * Depuis un dossier, client et dossier sont déjà connus. Depuis l'onglet
+ * Facturation, on choisit un client, et le dossier devient facultatif : une
+ * consultation d'évaluation se facture avant qu'un dossier existe. Dans les
+ * deux cas l'action relit en base plutôt que de croire ce que le formulaire
+ * lui transmet — sans quoi le navigateur déciderait à qui l'on facture.
  *
  * Elle n'écrit AUCUN total. Le sous-total, les taxes et le montant se
  * déduisent des lignes et des taux du cabinet : invoice_totals() les calcule,
@@ -38,6 +41,8 @@ export async function creerFacture(formData: FormData): Promise<Resultat> {
     const sb = await getSessionSupabase()
 
     const matterId = String(formData.get("matterId") ?? "").trim()
+    const matterReference = String(formData.get("matterReference") ?? "").trim()
+    const clientId = String(formData.get("clientId") ?? "").trim()
     const date = String(formData.get("date") ?? "").trim() || new Date().toISOString().slice(0, 10)
     const dueOn = String(formData.get("dueOn") ?? "").trim()
     const notes = String(formData.get("notes") ?? "").trim()
@@ -55,17 +60,34 @@ export async function creerFacture(formData: FormData): Promise<Resultat> {
       return { ok: false, message: "Ajoutez au moins une ligne avec une description et un montant." }
     }
 
-    const { data: dossier } = await sb
-      .from("matters")
-      .select("id, client_id, client_name, reference")
-      .eq("id", matterId)
-      .maybeSingle()
-    if (!dossier) return { ok: false, message: "Dossier introuvable." }
-    if (!dossier.client_id) {
-      // Une facture sans client n'a pas de destinataire : mieux vaut le dire
-      // ici que de laisser la clé étrangère refuser en langage technique.
-      return { ok: false, message: "Rattachez ce dossier à un client avant de facturer." }
+    // Le client et le dossier sont relus en base, sous la RLS de la session :
+    // un identifiant d'un autre cabinet ne revient pas, et la facture est
+    // refusée. La décision elle-même vit dans `destinataireDeFacture()`.
+    // Le dossier arrive par son uuid depuis la fiche dossier, par sa référence
+    // depuis l'onglet Facturation — qui ne connaît que celle-ci.
+    const { data: dossier } = matterId || matterReference
+      ? await sb
+          .from("matters")
+          .select("id, client_id, client_name")
+          .eq(matterId ? "id" : "reference", matterId || matterReference)
+          .maybeSingle()
+      : { data: null }
+
+    let client: { id: string; name: string } | null = null
+    if (clientId) {
+      const ou = expressionIdentifiantHerite(clientId)
+      const requete = sb.from("clients").select("id, name")
+      const { data } = await (ou ? requete.or(ou) : requete.eq("legacy_id", clientId)).maybeSingle()
+      client = data
     }
+
+    const destinataire = destinataireDeFacture({
+      client,
+      dossier,
+      clientDemande: Boolean(clientId),
+      dossierDemande: Boolean(matterId || matterReference),
+    })
+    if (!destinataire.ok) return { ok: false, message: destinataire.message }
 
     const { data: numero, error: eNum } = await sb.rpc("next_invoice_number", { p_firm_id: membre.firmId })
     if (eNum) return { ok: false, message: `Numérotation impossible : ${eNum.message}` }
@@ -81,10 +103,10 @@ export async function creerFacture(formData: FormData): Promise<Resultat> {
       .from("invoices")
       .insert({
         firm_id: membre.firmId,
-        client_id: dossier.client_id,
-        matter_id: dossier.id,
+        client_id: destinataire.clientId,
+        matter_id: destinataire.dossierId,
         invoice_number: String(numero),
-        client_name: dossier.client_name,
+        client_name: destinataire.clientNom,
         // Zéro à l'insertion : le déclencheur le remplacera dès la première
         // ligne. L'écrire ici reviendrait à deviner ce que la base sait.
         amount: 0,

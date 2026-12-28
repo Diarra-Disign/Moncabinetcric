@@ -1,5 +1,6 @@
 import { BillingClient } from "./billing-client"
-import { getFacturesDuCabinet, getMatters } from "@/lib/data"
+import { getClients, getFacturesDuCabinet, getMatters } from "@/lib/data"
+import { versClientChoisissable } from "@/lib/data/recherche-client"
 
 /**
  * L'écran Facturation du menu : la vue d'ensemble du cabinet.
@@ -9,18 +10,20 @@ import { getFacturesDuCabinet, getMatters } from "@/lib/data"
  * une facture entièrement payée, si bien que cet écran et la fiche dossier
  * annonçaient deux états différents pour la même facture.
  *
- * Les dossiers sont chargés pour une seule raison : conduire à celui dans
- * lequel une facture doit naître. Ils ne servent plus à un formulaire de
- * création local — il n'y en a plus.
+ * Les clients sont TOUS chargés, et non déduits des dossiers : un client sans
+ * dossier se facture aussi. Les dossiers servent à rattacher, facultativement,
+ * la facture à l'un de ceux du client choisi.
  */
 export default async function BillingPage() {
-  const [factures, dossiers] = await Promise.all([getFacturesDuCabinet(), getMatters()])
+  const [factures, dossiers, clients] = await Promise.all([getFacturesDuCabinet(), getMatters(), getClients()])
 
   return (
     <BillingClient
       factures={factures}
+      clients={clients.map(versClientChoisissable)}
       dossiers={dossiers.map((m) => ({
         reference: m.id,
+        clientId: m.clientId,
         clientNom: m.clientName,
         programme: m.program ?? "",
       }))}
