@@ -54,6 +54,8 @@ const MOTS = {
     totalFacture: "Total de la facture",
     regleAJour: "Total réglé à ce jour",
     soldeRestant: "SOLDE RESTANT",
+    servicesFactures: "SERVICES FACTURÉS",
+    taxesFacture: "Taxes (TPS et TVQ)",
     fiducie1: "Ces fonds sont détenus en fidéicommis (art. 13) et ne seront virés au compte",
     fiducie2: "général du cabinet qu'au fur et à mesure des services rendus.",
     merci: "Merci de votre confiance.",
@@ -144,6 +146,8 @@ const MOTS = {
     totalFacture: "Invoice total",
     regleAJour: "Paid to date",
     soldeRestant: "REMAINING BALANCE",
+    servicesFactures: "SERVICES BILLED",
+    taxesFacture: "Taxes (GST and QST)",
     fiducie1: "These funds are held in trust (s. 13) and will only be transferred to the",
     fiducie2: "firm's general account as services are rendered.",
     merci: "Thank you for your trust.",
@@ -426,6 +430,12 @@ export interface RecuPdf {
   factureTotal: number
   dejaRegle: number
   enFideicommis: boolean
+  /**
+   * Les services de la facture réglée, tels qu'elle les porte. Le reçu les
+   * reprend pour qu'on sache CE QUI a été payé, et pas seulement combien —
+   * c'est ce qu'un client produit à l'impôt ou à son employeur.
+   */
+  services?: LignePdf[]
   langue?: LanguePdf
 }
 
@@ -503,11 +513,59 @@ export async function recuPdf(r: RecuPdf, c: CabinetPdf): Promise<Uint8Array> {
     x: G, y: y - hLigne, width: largeurTableau, height: hLigne,
     borderColor: TRAIT, borderWidth: 0.5,
   })
-  ecrire(page, couper(r.notes || m.paiement, normal, 9.5, 230), { x: G + 10, y: y - 16, size: 9.5, font: normal, color: ENCRE })
+  // La ligne dit CE QUI a été payé : les services de la facture réglée. Elle
+  // affichait « Paiement reçu » — vrai, mais le client lisait un reçu sans
+  // savoir pour quoi. La note du paiement (« tranche ») la complète.
+  const servicesPayes = (r.services ?? []).map((l) => l.description).filter(Boolean).join(" · ")
+  const libellePaiement = servicesPayes
+    ? r.notes ? `${servicesPayes} — ${r.notes}` : servicesPayes
+    : r.notes || m.paiement
+  ecrire(page, couper(libellePaiement, normal, 9.5, 230), { x: G + 10, y: y - 16, size: 9.5, font: normal, color: ENCRE })
   ecrire(page, m.modes[r.mode] ?? r.mode, { x: xMode, y: y - 16, size: 9, font: normal, color: GRIS })
   ecrire(page, r.enFideicommis ? "Fidéicommis" : "Général", { x: xDest, y: y - 16, size: 8.5, font: gras, color: r.enFideicommis ? MARINE : GRIS })
   droite(page, argent(r.montant), xMontant, y - 16, gras, 9.5, ENCRE)
   y -= hLigne + 16
+
+  // 3 bis. Les services de la facture réglée — mêmes libellés, mêmes montants
+  // que sur la facture. Ce que les lignes ne couvrent pas du total, ce sont
+  // les taxes : on l'affiche tel quel plutôt que de refaire leur calcul ici.
+  const services = r.services ?? []
+  if (services.length > 0) {
+    const xQte = 435
+    page.drawRectangle({ x: G, y: y - HAUTEUR_ENTETE, width: largeurTableau, height: HAUTEUR_ENTETE, color: MARINE })
+    ecrire(page, m.servicesFactures, { x: G + 10, y: y - 14.5, size: 8, font: gras, color: BLANC })
+    droite(page, m.quantite, xQte, y - 14.5, gras, 8, BLANC)
+    droite(page, m.montant, xMontant, y - 14.5, gras, 8, BLANC)
+    y -= HAUTEUR_ENTETE
+
+    // Une page, pas davantage : au-delà, le reçu renvoie à la facture plutôt
+    // que de déborder sous le pied de page.
+    const hService = 20
+    let affichees = 0
+    for (const l of services) {
+      if (y - hService < 210) break
+      page.drawRectangle({ x: G, y: y - hService, width: largeurTableau, height: hService, borderColor: TRAIT, borderWidth: 0.5 })
+      ecrire(page, couper(l.description, normal, 9, 330), { x: G + 10, y: y - 13, size: 9, font: normal, color: ENCRE })
+      droite(page, String(l.quantite), xQte, y - 13, normal, 9, GRIS)
+      droite(page, argent(l.quantite * l.prixUnitaire), xMontant, y - 13, normal, 9, ENCRE)
+      y -= hService
+      affichees++
+    }
+    if (affichees < services.length) {
+      ecrire(page, `… ${r.factureNumero}`, { x: G + 10, y: y - 12, size: 8, font: normal, color: GRIS })
+      y -= 16
+    }
+
+    const horsTaxes = services.reduce((s, l) => s + l.quantite * l.prixUnitaire, 0)
+    const taxes = Math.round((r.factureTotal - horsTaxes) * 100) / 100
+    if (affichees === services.length && taxes > 0) {
+      y -= 4
+      droite(page, m.taxesFacture, 430, y - 10, normal, 8.5, GRIS)
+      droite(page, `+${argent(taxes)}`, xMontant, y - 10, normal, 8.5, GRIS)
+      y -= 14
+    }
+    y -= 16
+  }
 
   // 4. Synthèse de la Facture rattachée
   if (r.factureNumero) {

@@ -1105,5 +1105,36 @@
     "change": "Change",
     "noClients": "No clients recorded yet.",
     "noMatch": "No client matches this search."
+  },
+  "Encaissement": {
+    "title": "Invoices to collect",
+    "subtitle": "Every issued invoice of this client still awaiting payment, whatever its matter. Check the ones that were paid: each receipt is produced at once, listing its services.",
+    "empty": "No issued invoice is awaiting payment for this client.",
+    "balance": "Balance",
+    "noMatter": "No matter",
+    "alreadyPaid": "already paid",
+    "full": "Paid in full ({montant})",
+    "partial": "Partial payment (instalment)",
+    "amountReceived": "Amount received",
+    "overBalance": "Exceeds the balance",
+    "date": "Payment date",
+    "method": "Method",
+    "reference": "Reference",
+    "referencePlaceholder": "transaction no.",
+    "destination": "Destination account — required",
+    "trust": "Trust",
+    "business": "Business account",
+    "nothingChecked": "Check at least one invoice.",
+    "summary": "{n, plural, one {# invoice} other {# invoices}} · {total} to collect",
+    "saving": "Saving…",
+    "submit": "Mark as paid",
+    "methods": {
+      "interac": "Interac e-Transfer",
+      "bank_transfer": "Bank transfer",
+      "card": "Card",
+      "cheque": "Cheque",
+      "cash": "Cash",
+      "other": "Other"
+    }
   }
 }

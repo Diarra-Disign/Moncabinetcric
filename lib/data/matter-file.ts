@@ -3,6 +3,7 @@ import "server-only"
 import { getSessionSupabase } from "@/lib/supabase/session"
 import { estIdentifiantTechnique } from "./supabase/identifiant-herite"
 import type { TaskRecord, TaskPriority, TaskStatus } from "./types"
+import { facturesEncaissables, type FactureAEncaisser } from "@/lib/invoices/encaissement"
 
 /**
  * Le dossier client, vu comme un tout.
@@ -182,6 +183,8 @@ export interface DossierComplet {
   autresDocuments: AutreDocument[]
   ententes: EntenteAuDossier[]
   factures: FactureVue[]
+  /** Les factures émises du client qui attendent un paiement, tous dossiers confondus. */
+  facturesAEncaisser: FactureAEncaisser[]
   paiements: PaiementVue[]
   validations: ValidationDossier[]
   taches: TaskRecord[]
@@ -235,7 +238,7 @@ export async function getDossierComplet(
   // d'une table qui ne connaît que `matter_id`. Sans ce dernier cas, l'en-tête
   // du dossier s'affichait et tout son contenu restait vide.
   const nue = decodeURIComponent(reference).replace("#", "")
-  const base = sb.from("matters").select("id, client_id")
+  const base = sb.from("matters").select("id, client_id, firm_id")
   const { data: dossierRow } = await (estIdentifiantTechnique(nue)
     ? base.eq("id", nue)
     : base.in("reference", [decodeURIComponent(reference), `#${nue}`, nue])
@@ -388,7 +391,34 @@ export async function getDossierComplet(
     })
   }
 
-  const numeroParFacture = new Map(factures.map((f) => [f.id, f.numero]))
+  // Les factures émises du CLIENT, tous dossiers confondus — et celles sans
+  // dossier, créées depuis l'onglet Facturation. firm_invoices_view() porte le
+  // statut et le solde calculés par la base ; la RLS de la session borne la
+  // lecture au cabinet.
+  const facturesClient: FactureAEncaisser[] = clientId
+    ? ((
+        await sb
+          .rpc("firm_invoices_view", { f_id: String(dossierRow.firm_id) })
+          .eq("client_id", clientId)
+      ).data ?? []).map((r: Record<string, unknown>) => ({
+        id: String(r.id),
+        numero: String(r.invoice_number ?? ""),
+        description: r.service_description ? String(r.service_description) : null,
+        dossierReference: r.matter_reference ? String(r.matter_reference) : null,
+        montant: sou(r.amount),
+        regle: sou(r.paid_amount),
+        solde: sou(r.balance),
+        statut: String(r.status ?? "draft"),
+        date: String(r.date ?? ""),
+      }))
+    : []
+
+  // Un paiement du client peut viser une facture d'un AUTRE dossier, ou d'aucun :
+  // son numéro se cherche donc aussi parmi les factures du client.
+  const numeroParFacture = new Map([
+    ...facturesClient.map((f) => [f.id, f.numero] as const),
+    ...factures.map((f) => [f.id, f.numero] as const),
+  ])
 
   const paiements: PaiementVue[] = (paie.data ?? []).map((p) => ({
     id: String(p.id),
@@ -503,6 +533,7 @@ export async function getDossierComplet(
         taille: (d.size_bytes as number) ?? null,
       })),
     factures,
+    facturesAEncaisser: facturesEncaissables(facturesClient),
     paiements,
     taches: ((tachesData as { data?: Array<Record<string, unknown>> })?.data ?? []).map((t) => {
       const mat = t.matters as { reference?: string } | Array<{ reference?: string }> | null

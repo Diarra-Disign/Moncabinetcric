@@ -1105,5 +1105,36 @@
     "change": "Changer",
     "noClients": "Aucun client enregistré pour l'instant.",
     "noMatch": "Aucun client ne correspond à cette recherche."
+  },
+  "Encaissement": {
+    "title": "Factures à encaisser",
+    "subtitle": "Toutes les factures émises du client qui attendent un paiement, quel que soit leur dossier. Cochez celles qui ont été payées : le reçu de chacune est produit aussitôt, avec ses services.",
+    "empty": "Aucune facture émise n'attend de paiement pour ce client.",
+    "balance": "Solde",
+    "noMatter": "Sans dossier",
+    "alreadyPaid": "déjà réglé",
+    "full": "Payée en entier ({montant})",
+    "partial": "Paiement partiel (tranche)",
+    "amountReceived": "Montant reçu",
+    "overBalance": "Dépasse le solde",
+    "date": "Date du paiement",
+    "method": "Méthode",
+    "reference": "Référence",
+    "referencePlaceholder": "n° de transaction",
+    "destination": "Compte de destination — obligatoire",
+    "trust": "Fidéicommis",
+    "business": "Compte de l'entreprise",
+    "nothingChecked": "Cochez au moins une facture.",
+    "summary": "{n, plural, one {# facture} other {# factures}} · {total} à encaisser",
+    "saving": "Enregistrement…",
+    "submit": "Marquer comme payées",
+    "methods": {
+      "interac": "Virement Interac",
+      "bank_transfer": "Virement bancaire",
+      "card": "Carte",
+      "cheque": "Chèque",
+      "cash": "Comptant",
+      "other": "Autre"
+    }
   }
 }
