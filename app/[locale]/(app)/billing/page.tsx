@@ -24,6 +24,7 @@ export default async function BillingPage() {
       dossiers={dossiers.map((m) => ({
         reference: m.id,
         clientId: m.clientId,
+        clientUuid: m.clientUuid,
         clientNom: m.clientName,
         programme: m.program ?? "",
       }))}

@@ -21,7 +21,10 @@ import { SelecteurClient, type ClientChoisissable } from "@/components/clients/s
 
 export interface DossierFacturable {
   reference: string
+  /** L'identifiant applicatif du client — celui du sélecteur. */
   clientId?: string
+  /** L'uuid du client — celui que porte une facture. */
+  clientUuid?: string
   clientNom: string
   programme: string
 }

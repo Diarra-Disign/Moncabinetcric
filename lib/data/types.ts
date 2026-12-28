@@ -12,6 +12,12 @@ export interface Matter {
   notes?: string
   isPriority?: boolean
   clientId?: string
+  /**
+   * L'uuid technique du client. `clientId` porte l'identifiant hérité quand
+   * il existe ; une facture, elle, ne connaît que l'uuid. Comparer les deux
+   * aurait caché les dossiers des clients repris de l'ancien système.
+   */
+  clientUuid?: string
 }
 
 export interface Lead {

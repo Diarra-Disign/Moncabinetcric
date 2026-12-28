@@ -1,6 +1,6 @@
 import { test, describe } from "node:test"
 import assert from "node:assert/strict"
-import { destinataireDeFacture } from "@/lib/invoices/destinataire"
+import { destinataireDeFacture, rattachementPossible } from "@/lib/invoices/destinataire"
 
 /**
  * Ce que ces épreuves cherchent à prendre en défaut.
@@ -59,5 +59,33 @@ describe("une facture rattachée à un dossier", () => {
   test("un dossier demandé mais introuvable est refusé", () => {
     const r = destinataireDeFacture({ client: justin, dossier: null, clientDemande: true, dossierDemande: true })
     assert.equal(r.ok, false)
+  })
+})
+
+describe("rattacher un brouillon à un dossier après coup", () => {
+  const brouillon = { status: "draft", client_id: "c-1" }
+
+  test("un brouillon se rattache à un dossier de son client", () => {
+    assert.deepEqual(rattachementPossible({ facture: brouillon, dossier: { id: "m-1", client_id: "c-1" } }), { ok: true })
+  })
+
+  test("une facture émise reste figée", () => {
+    const r = rattachementPossible({ facture: { status: "issued", client_id: "c-1" }, dossier: { id: "m-1", client_id: "c-1" } })
+    assert.equal(r.ok, false)
+  })
+
+  test("le dossier d'un AUTRE client est refusé", () => {
+    const r = rattachementPossible({ facture: brouillon, dossier: { id: "m-2", client_id: "c-2" } })
+    assert.equal(r.ok, false)
+  })
+
+  test("une facture sans client ne se rattache à rien", () => {
+    const r = rattachementPossible({ facture: { status: "draft", client_id: null }, dossier: { id: "m-9", client_id: null } })
+    assert.equal(r.ok, false)
+  })
+
+  test("facture ou dossier introuvable : refusé", () => {
+    assert.equal(rattachementPossible({ facture: null, dossier: { id: "m-1", client_id: "c-1" } }).ok, false)
+    assert.equal(rattachementPossible({ facture: brouillon, dossier: null }).ok, false)
   })
 })

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache"
 import { getSessionSupabase, getCurrentMember } from "@/lib/supabase/session"
 import { messageErreur } from "@/lib/data/erreurs"
 import { expressionIdentifiantHerite } from "@/lib/data/supabase/identifiant-herite"
-import { destinataireDeFacture } from "@/lib/invoices/destinataire"
+import { destinataireDeFacture, rattachementPossible } from "@/lib/invoices/destinataire"
 
 /**
  * Créer une facture, depuis un dossier ou directement pour un client.
@@ -242,7 +242,43 @@ export async function supprimerFacture(formData: FormData): Promise<Resultat> {
     if (error) return { ok: false, message: lisible(error) }
 
     revalidatePath(`/${locale}/matters`)
+    revalidatePath(`/${locale}/billing`)
     return { ok: true, message: "Brouillon supprimé." }
+  } catch (e) {
+    return { ok: false, message: messageErreur(e) }
+  }
+}
+
+/**
+ * Rattache un brouillon, après coup, à l'un des dossiers de son client.
+ *
+ * Une facture créée depuis l'onglet Facturation peut naître sans dossier — une
+ * consultation précède souvent le mandat. Quand le dossier s'ouvre, elle doit
+ * pouvoir le rejoindre sans être supprimée puis refaite sous un autre numéro.
+ */
+export async function rattacherFactureADossier(formData: FormData): Promise<Resultat> {
+  try {
+    const sb = await getSessionSupabase()
+    const id = String(formData.get("id") ?? "").trim()
+    const reference = String(formData.get("matterReference") ?? "").trim()
+    const locale = String(formData.get("locale") ?? "fr")
+    if (!id || !reference) return { ok: false, message: "Choisissez un dossier." }
+
+    // Relu sous la RLS de la session : rien d'un autre cabinet ne revient.
+    const [{ data: facture }, { data: dossier }] = await Promise.all([
+      sb.from("invoices").select("status, client_id").eq("id", id).maybeSingle(),
+      sb.from("matters").select("id, client_id").eq("reference", reference).maybeSingle(),
+    ])
+
+    const verdict = rattachementPossible({ facture, dossier })
+    if (!verdict.ok) return { ok: false, message: verdict.message }
+
+    const { error } = await sb.from("invoices").update({ matter_id: dossier!.id }).eq("id", id)
+    if (error) return { ok: false, message: lisible(error) }
+
+    revalidatePath(`/${locale}/billing`)
+    revalidatePath(`/${locale}/matters`)
+    return { ok: true, message: `Brouillon rattaché au dossier ${reference}.` }
   } catch (e) {
     return { ok: false, message: messageErreur(e) }
   }

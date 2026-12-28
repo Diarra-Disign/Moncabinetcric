@@ -503,6 +503,18 @@
       "cancel": "Annuler",
       "saving": "Création…",
       "submit": "Créer la facture"
+    },
+    "draftActions": {
+      "attach": "Rattacher à un dossier",
+      "chooseMatter": "Choisissez un dossier…",
+      "attachConfirm": "Rattacher",
+      "saving": "Enregistrement…",
+      "noMatter": "Ce client n'a encore aucun dossier.",
+      "delete": "Supprimer",
+      "deleteQuestion": "Supprimer définitivement ce brouillon ?",
+      "deleteConfirm": "Oui, supprimer",
+      "deleting": "Suppression…",
+      "cancel": "Annuler"
     }
   },
   "Dashboard": {

@@ -503,6 +503,18 @@
       "cancel": "Cancel",
       "saving": "Creating…",
       "submit": "Create invoice"
+    },
+    "draftActions": {
+      "attach": "Attach to a matter",
+      "chooseMatter": "Choose a matter…",
+      "attachConfirm": "Attach",
+      "saving": "Saving…",
+      "noMatter": "This client has no matter yet.",
+      "delete": "Delete",
+      "deleteQuestion": "Permanently delete this draft?",
+      "deleteConfirm": "Yes, delete",
+      "deleting": "Deleting…",
+      "cancel": "Cancel"
     }
   },
   "Dashboard": {

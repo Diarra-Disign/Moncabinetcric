@@ -8,6 +8,7 @@ import type { FactureCabinet } from "@/lib/data/types"
 import { envoyerFactureAuClient } from "@/lib/data/invoice-actions"
 import { ConfirmationEnvoi } from "@/components/ui/confirmation-envoi"
 import { NouvelleFacture, type DossierFacturable } from "@/components/billing/nouvelle-facture"
+import { ActionsBrouillon } from "@/components/billing/actions-brouillon"
 import type { ClientChoisissable } from "@/components/clients/selecteur-client"
 import { PageHeader } from "@/components/app-shell/page-header"
 import { libelleStatut, tonStatut } from "@/lib/invoices/statuts"
@@ -223,6 +224,17 @@ export function BillingClient({ factures, dossiers, clients }: BillingClientProp
                   >
                     <Send className="h-3.5 w-3.5" /> {t("actions.send")}
                   </button>
+                )}
+
+                {f.statut === "draft" && !f.dossierReference && (
+                  <ActionsBrouillon
+                    facture={f}
+                    dossiers={dossiers.filter((d) => f.clientId !== null && d.clientUuid === f.clientId)}
+                    onResultat={(r) => {
+                      setResultat(r)
+                      if (r.ok) routeur.refresh()
+                    }}
+                  />
                 )}
 
                 {f.dossierReference && (

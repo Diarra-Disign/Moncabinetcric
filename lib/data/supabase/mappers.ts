@@ -53,6 +53,7 @@ export function toMatter(r: Row): Matter {
     notes: optStr(r.notes),
     isPriority: bool(r.is_priority),
     clientId: optStr((r.clients as Row | null)?.legacy_id || r.client_id),
+    clientUuid: optStr(r.client_id),
   }
 }
 

@@ -56,3 +56,27 @@ export function destinataireDeFacture(entree: {
 
   return { ok: false, message: "Choisissez le client à facturer." }
 }
+
+/**
+ * Peut-on rattacher, après coup, une facture à un dossier ?
+ *
+ * Seulement un BROUILLON : une facture émise est figée (la base le garantit
+ * aussi), et changer son dossier changerait le document que le client a reçu.
+ * Seulement à un dossier DU MÊME client : sinon la facture porterait le nom de
+ * l'un et s'imputerait au dossier de l'autre.
+ */
+export function rattachementPossible(entree: {
+  facture: { status: string; client_id: string | null } | null
+  dossier: { id: string; client_id: string | null } | null
+}): { ok: true } | { ok: false; message: string } {
+  const { facture, dossier } = entree
+  if (!facture) return { ok: false, message: "Facture introuvable." }
+  if (!dossier) return { ok: false, message: "Dossier introuvable." }
+  if (facture.status !== "draft") {
+    return { ok: false, message: "Seul un brouillon peut être rattaché à un dossier." }
+  }
+  if (!facture.client_id || dossier.client_id !== facture.client_id) {
+    return { ok: false, message: "Ce dossier n'appartient pas au client de la facture." }
+  }
+  return { ok: true }
+}
