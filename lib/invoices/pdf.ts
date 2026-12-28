@@ -3,12 +3,52 @@ import "server-only"
 import { PDFDocument, StandardFonts, type PDFPage, type PDFFont } from "pdf-lib"
 import {
   ENCRE, GRIS, TRAIT, LARGEUR, HAUTEUR, G, D, MARINE, OR, VOILE, BLANC,
-  argentDe, pourcentDe, ecrire, couper, droite, centre,
+  argentDe, pourcentDe, ecrire, couper, droite, centre, sur, envelopper,
   enTeteOfficiel, panneauPartie, piedOfficiel, filigrane, PALE,
   type LanguePdf, type CabinetPdf,
 } from "@/lib/pdf/primitives"
 
 export type { LanguePdf, CabinetPdf }
+
+/**
+ * Un intitulé de colonne qui tient dans SA colonne.
+ *
+ * Les intitulés étaient écrits sur une ligne, quelle que soit leur longueur :
+ * « SOLDE DE CLÔTURE » débordait sur « RETRAITS », « DERNIÈRE TRANSACTION »
+ * sur « OUVERTURE ». Trop large, l'intitulé passe sur deux lignes, coupé au
+ * dernier espace qui tient.
+ */
+function intitule(
+  page: PDFPage,
+  texte: string,
+  x: number,
+  yHaut: number,
+  police: PDFFont,
+  taille: number,
+  largeurMax: number,
+  aligne: "gauche" | "droite"
+) {
+  // Nettoyé AVANT d'être mesuré : la police standard ne sait pas encoder
+  // « − », et la mesure lèverait là où l'écriture, elle, le remplace.
+  texte = sur(texte)
+  const mots = texte.split(" ")
+  let lignes = [texte]
+  if (police.widthOfTextAtSize(texte, taille) > largeurMax && mots.length > 1) {
+    let coupure = mots.length - 1
+    while (coupure > 1 && police.widthOfTextAtSize(mots.slice(0, coupure).join(" "), taille) > largeurMax) coupure--
+    lignes = [mots.slice(0, coupure).join(" "), mots.slice(coupure).join(" ")]
+  }
+  const interligne = taille + 2
+  // Le bloc d'une ou deux lignes est centré dans le bandeau de 26 points ;
+  // y est la ligne de base de la première, à 80 % de la taille sous son haut.
+  const hauteurBloc = lignes.length * taille + (lignes.length - 1) * 2
+  let y = yHaut - (26 - hauteurBloc) / 2 - taille * 0.8
+  for (const l of lignes) {
+    if (aligne === "droite") droite(page, l, x, y, police, taille, BLANC)
+    else ecrire(page, l, { x, y, size: taille, font: police, color: BLANC })
+    y -= interligne
+  }
+}
 
 /**
  * Système d'harmonisation documentaire officiel (Factures, Reçus, Registres, Rapprochements).
@@ -55,6 +95,33 @@ const MOTS = {
     regleAJour: "Total réglé à ce jour",
     soldeRestant: "SOLDE RESTANT",
     servicesFactures: "SERVICES FACTURÉS",
+    pieceMouvement: "PIÈCE DE MOUVEMENT",
+    numeroPiece: "N° DE PIÈCE",
+    dateMouvement: "DATE DU MOUVEMENT",
+    clientRepere: "CLIENT",
+    detailMouvement: "DÉTAIL DU MOUVEMENT",
+    typeMouvement: "Type de mouvement",
+    montantMouvement: "Montant",
+    noteMouvement: "Note",
+    factureMouvement: "Facture liée",
+    journalMouvements: "JOURNAL DES MOUVEMENTS",
+    etatAu: "ÉTAT AU",
+    nombreMouvements: "MOUVEMENTS",
+    colDate: "DATE",
+    colMouvement: "MOUVEMENT",
+    colObjet: "OBJET",
+    colMontantJ: "MONTANT",
+    colSoldeCompte: "SOLDE DU COMPTE",
+    totalEntrees: "Total des entrées",
+    totalSorties: "Total des sorties",
+    soldeFinal: "SOLDE DU COMPTE",
+    aucunMouvement: "Aucun mouvement n'a été enregistré.",
+    typesCourts: { deposit: "Dépôt du client", withdrawal: "Débours payé", transfer_to_business: "Virement d'honoraires", refund_to_client: "Remboursement" } as Record<string, string>,
+    saisiPar: "Saisi par",
+    saisiLe: "Saisi le",
+    soldeAvant: "Solde du client avant le mouvement",
+    soldeApres: "SOLDE DU CLIENT APRÈS",
+    typesMouvement: { deposit: "Dépôt", withdrawal: "Débours payé", transfer_to_business: "Virement d'honoraires au compte du cabinet", refund_to_client: "Remboursement au client" } as Record<string, string>,
     taxesFacture: "Taxes (TPS et TVQ)",
     fiducie1: "Ces fonds sont détenus en fidéicommis (art. 13) et ne seront virés au compte",
     fiducie2: "général du cabinet qu'au fur et à mesure des services rendus.",
@@ -147,6 +214,33 @@ const MOTS = {
     regleAJour: "Paid to date",
     soldeRestant: "REMAINING BALANCE",
     servicesFactures: "SERVICES BILLED",
+    pieceMouvement: "MOVEMENT VOUCHER",
+    numeroPiece: "VOUCHER NO.",
+    dateMouvement: "MOVEMENT DATE",
+    clientRepere: "CLIENT",
+    detailMouvement: "MOVEMENT DETAILS",
+    typeMouvement: "Movement type",
+    montantMouvement: "Amount",
+    noteMouvement: "Note",
+    factureMouvement: "Related invoice",
+    journalMouvements: "TRANSACTION LEDGER",
+    etatAu: "AS OF",
+    nombreMouvements: "MOVEMENTS",
+    colDate: "DATE",
+    colMouvement: "MOVEMENT",
+    colObjet: "PURPOSE",
+    colMontantJ: "AMOUNT",
+    colSoldeCompte: "ACCOUNT BALANCE",
+    totalEntrees: "Total deposits",
+    totalSorties: "Total withdrawals",
+    soldeFinal: "ACCOUNT BALANCE",
+    aucunMouvement: "No movement has been recorded.",
+    typesCourts: { deposit: "Client deposit", withdrawal: "Paid disbursement", transfer_to_business: "Fee transfer", refund_to_client: "Refund" } as Record<string, string>,
+    saisiPar: "Recorded by",
+    saisiLe: "Recorded on",
+    soldeAvant: "Client balance before the movement",
+    soldeApres: "CLIENT BALANCE AFTER",
+    typesMouvement: { deposit: "Deposit", withdrawal: "Paid disbursement", transfer_to_business: "Fee transfer to the firm's account", refund_to_client: "Refund to the client" } as Record<string, string>,
     taxesFacture: "Taxes (GST and QST)",
     fiducie1: "These funds are held in trust (s. 13) and will only be transferred to the",
     fiducie2: "firm's general account as services are rendered.",
@@ -497,8 +591,9 @@ export async function recuPdf(r: RecuPdf, c: CabinetPdf): Promise<Uint8Array> {
   // 3. Tableau du Versement
   const largeurTableau = D - G
   const HAUTEUR_ENTETE = 22
-  const xMode = 310
-  const xDest = 420
+  // « DESTINATION » commençait à 420 et débordait sur « MONTANT (CAD) ».
+  const xMode = 300
+  const xDest = 395
   const xMontant = D - 10
 
   page.drawRectangle({ x: G, y: y - HAUTEUR_ENTETE, width: largeurTableau, height: HAUTEUR_ENTETE, color: MARINE })
@@ -640,12 +735,15 @@ export async function registreMensuelPdf(
   let page = doc.addPage([LARGEUR, HAUTEUR])
   pages.push(page)
 
+  // Chaque colonne chiffrée a la même largeur (65 points), et les intitulés
+  // trop longs passent sur deux lignes : plus rien ne se chevauche.
   const xNom = G + 10
-  const xDerniere = 190
-  const xOuverture = D - 210
+  const xDerniere = 180
+  const xOuverture = D - 205
   const xDepots = D - 140
-  const xRetraits = D - 70
+  const xRetraits = D - 75
   const xSolde = D - 10
+  const LARGEUR_COLONNE = 58
   const largeurTableau = D - G
 
   // 1. En-tête officiel
@@ -681,15 +779,15 @@ export async function registreMensuelPdf(
   y -= hSynthese + 18
 
   // 3. Dessin des colonnes du tableau
-  const HAUTEUR_ENTETE = 20
+  const HAUTEUR_ENTETE = 26
   const enTeteColonnes = (p: PDFPage, yy: number) => {
     p.drawRectangle({ x: G, y: yy - HAUTEUR_ENTETE, width: largeurTableau, height: HAUTEUR_ENTETE, color: MARINE })
-    ecrire(p, m.colClient, { x: xNom, y: yy - 13.5, size: 7.5, font: gras, color: BLANC })
-    ecrire(p, m.colDerniere, { x: xDerniere, y: yy - 13.5, size: 7.5, font: gras, color: BLANC })
-    droite(p, m.colOuverture, xOuverture, yy - 13.5, gras, 7.5, BLANC)
-    droite(p, m.colDepots, xDepots, yy - 13.5, gras, 7.5, BLANC)
-    droite(p, m.colRetraits, xRetraits, yy - 13.5, gras, 7.5, BLANC)
-    droite(p, m.colSolde, xSolde, yy - 13.5, gras, 7.5, BLANC)
+    intitule(p, m.colClient, xNom, yy, gras, 7.5, xDerniere - xNom - 10, "gauche")
+    intitule(p, m.colDerniere, xDerniere, yy, gras, 7.5, xOuverture - LARGEUR_COLONNE - xDerniere - 8, "gauche")
+    intitule(p, m.colOuverture, xOuverture, yy, gras, 7.5, LARGEUR_COLONNE, "droite")
+    intitule(p, m.colDepots, xDepots, yy, gras, 7.5, LARGEUR_COLONNE, "droite")
+    intitule(p, m.colRetraits, xRetraits, yy, gras, 7.5, LARGEUR_COLONNE, "droite")
+    intitule(p, m.colSolde, xSolde, yy, gras, 7.5, LARGEUR_COLONNE, "droite")
   }
 
   enTeteColonnes(page, y)
@@ -907,5 +1005,247 @@ export async function rapprochementPdf(r: RapprochementPdf, c: CabinetPdf): Prom
   // 6. Pied de page officiel plein
   piedOfficiel(page, `RAPPROCHEMENT-${r.periodeFin}`, c.nom, 1, 1, normal, gras)
 
+  return doc.save()
+}
+
+/**
+ * La PIÈCE D'UN MOUVEMENT en fidéicommis.
+ *
+ * Le registre mensuel résume un mois par client ; il ne dit pas, d'un dépôt
+ * ou d'un retrait précis, qui l'a saisi, pour quelle facture, et ce qui
+ * restait au client avant et après. C'est cette pièce qu'on classe au dossier,
+ * qu'on remet au client qui la demande, ou qu'on produit à une inspection.
+ */
+export interface MouvementPdf {
+  numero: string
+  date: string
+  type: string
+  montant: number
+  /** Positif pour une entrée, négatif pour une sortie. */
+  montantSigne: number
+  clientNom: string
+  dossierReference: string
+  factureNumero: string
+  note: string
+  saisiPar: string
+  saisiLe: string
+  soldeAvant: number
+  soldeApres: number
+  langue?: LanguePdf
+}
+
+export async function mouvementFideicommisPdf(r: MouvementPdf, c: CabinetPdf): Promise<Uint8Array> {
+  const langue: LanguePdf = r.langue ?? "fr"
+  const m = MOTS[langue]
+  const argent = argentDe(langue)
+
+  const doc = await PDFDocument.create()
+  const page = doc.addPage([LARGEUR, HAUTEUR])
+  const normal = await doc.embedFont(StandardFonts.Helvetica)
+  const gras = await doc.embedFont(StandardFonts.HelveticaBold)
+
+  // 1. En-tête officiel, comme le registre
+  let y = await enTeteOfficiel(
+    doc,
+    page,
+    c,
+    normal,
+    gras,
+    { surTitre: m.pieceMouvement, sousTitre: m.registreSousTitre },
+    m.permisAbrege,
+    [
+      { label: m.numeroPiece, valeur: r.numero },
+      { label: m.dateMouvement, valeur: r.date },
+      { label: m.clientRepere, valeur: r.clientNom || "—" },
+      { label: m.dossier, valeur: r.dossierReference || "—" },
+    ]
+  )
+
+  // 2. Le détail, en lignes libellé / valeur
+  const largeurTableau = D - G
+  const HAUTEUR_ENTETE = 22
+  page.drawRectangle({ x: G, y: y - HAUTEUR_ENTETE, width: largeurTableau, height: HAUTEUR_ENTETE, color: MARINE })
+  ecrire(page, m.detailMouvement, { x: G + 10, y: y - 14.5, size: 8, font: gras, color: BLANC })
+  y -= HAUTEUR_ENTETE
+
+  const signe = r.montantSigne < 0 ? "-" : "+"
+  const details: [string, string][] = [
+    [m.typeMouvement, m.typesMouvement[r.type] ?? r.type],
+    [m.montantMouvement, `${signe} ${argent(r.montant)}`],
+    [m.factureMouvement, r.factureNumero || "—"],
+    [m.noteMouvement, r.note || "—"],
+    [m.saisiPar, r.saisiPar || "—"],
+    [m.saisiLe, r.saisiLe || "—"],
+  ]
+  const hLigne = 22
+  const xValeur = G + 190
+  for (const [libelle, valeur] of details) {
+    page.drawRectangle({ x: G, y: y - hLigne, width: largeurTableau, height: hLigne, borderColor: TRAIT, borderWidth: 0.5 })
+    ecrire(page, libelle, { x: G + 10, y: y - 14.5, size: 9, font: normal, color: GRIS })
+    ecrire(page, couper(valeur, gras, 9, D - xValeur - 10), { x: xValeur, y: y - 14.5, size: 9, font: gras, color: ENCRE })
+    y -= hLigne
+  }
+  y -= 20
+
+  // 3. Le solde du client, avant puis après
+  const xLibelle = 430
+  const xMontant = D - 10
+  droite(page, m.soldeAvant, xLibelle, y, normal, 9, GRIS)
+  droite(page, argent(r.soldeAvant), xMontant, y, normal, 9, ENCRE)
+  y -= 15
+  droite(page, m.montantMouvement, xLibelle, y, normal, 9, GRIS)
+  droite(page, `${signe}${argent(r.montant)}`, xMontant, y, normal, 9, r.montantSigne < 0 ? ENCRE : MARINE)
+  y -= 10
+  const hBandeau = 22
+  page.drawRectangle({ x: 300, y: y - hBandeau, width: D - 300, height: hBandeau, color: MARINE })
+  ecrire(page, m.soldeApres, { x: 310, y: y - 14.5, size: 9, font: gras, color: BLANC })
+  droite(page, argent(r.soldeApres), xMontant, y - 14.5, gras, 10, BLANC)
+  y -= hBandeau + 24
+
+  // 4. Mention de l'article 13 et de la responsabilité du consultant
+  page.drawRectangle({ x: G, y: y - 36, width: largeurTableau, height: 36, color: VOILE, borderColor: TRAIT, borderWidth: 0.5 })
+  page.drawRectangle({ x: G, y: y - 36, width: 2.5, height: 36, color: OR })
+  ecrire(page, m.fiducie1, { x: G + 10, y: y - 14, size: 8, font: normal, color: ENCRE })
+  ecrire(page, m.fiducie2, { x: G + 10, y: y - 26, size: 8, font: normal, color: ENCRE })
+  y -= 50
+  ecrire(page, m.responsabiliteRegistre, { x: G, y, size: 7.5, font: normal, color: GRIS })
+  ecrire(page, m.responsabiliteRegistre2, { x: G, y: y - 10, size: 7.5, font: normal, color: GRIS })
+
+  piedOfficiel(page, r.numero, c.nom, 1, 1, normal, gras)
+  return doc.save()
+}
+
+/**
+ * Le JOURNAL DES MOUVEMENTS du compte en fidéicommis, imprimable.
+ *
+ * La liste de l'écran, sur papier : chaque mouvement, du plus ancien au plus
+ * récent, avec le solde du compte après chacun. Le dernier solde doit
+ * correspondre au relevé bancaire — c'est la première chose qu'on vérifie.
+ */
+export interface JournalMouvementsPdf {
+  /** La date d'établissement, déjà mise en forme. */
+  etatAu: string
+  lignes: {
+    date: string
+    clientNom: string
+    type: string
+    objet: string
+    montantSigne: number
+    soldeCompte: number
+  }[]
+  entrees: number
+  sorties: number
+  solde: number
+  langue?: LanguePdf
+}
+
+export async function journalMouvementsPdf(r: JournalMouvementsPdf, c: CabinetPdf): Promise<Uint8Array> {
+  const langue: LanguePdf = r.langue ?? "fr"
+  const m = MOTS[langue]
+  const argent = argentDe(langue)
+
+  const doc = await PDFDocument.create()
+  const normal = await doc.embedFont(StandardFonts.Helvetica)
+  const gras = await doc.embedFont(StandardFonts.HelveticaBold)
+  const pages: PDFPage[] = []
+  let page = doc.addPage([LARGEUR, HAUTEUR])
+  pages.push(page)
+
+  const largeurTableau = D - G
+  const xDate = G + 8
+  const xClient = G + 62
+  const xType = G + 152
+  const xObjet = G + 240
+  const xMontant = D - 75
+  const xSolde = D - 8
+  const LARGEUR_CHIFFRE = 62
+
+  let y = await enTeteOfficiel(
+    doc,
+    page,
+    c,
+    normal,
+    gras,
+    { surTitre: m.journalMouvements, sousTitre: m.registreSousTitre },
+    m.permisAbrege,
+    [
+      { label: m.etatAu, valeur: r.etatAu },
+      { label: m.compteFiducie, valeur: c.nom || "—" },
+      { label: m.nombreMouvements, valeur: String(r.lignes.length) },
+    ]
+  )
+
+  const HAUTEUR_ENTETE = 26
+  const enTeteColonnes = (p: PDFPage, yy: number) => {
+    p.drawRectangle({ x: G, y: yy - HAUTEUR_ENTETE, width: largeurTableau, height: HAUTEUR_ENTETE, color: MARINE })
+    intitule(p, m.colDate, xDate, yy, gras, 7.5, xClient - xDate - 6, "gauche")
+    intitule(p, m.colClient, xClient, yy, gras, 7.5, xType - xClient - 6, "gauche")
+    intitule(p, m.colMouvement, xType, yy, gras, 7.5, xObjet - xType - 6, "gauche")
+    intitule(p, m.colObjet, xObjet, yy, gras, 7.5, xMontant - LARGEUR_CHIFFRE - xObjet, "gauche")
+    intitule(p, m.colMontantJ, xMontant, yy, gras, 7.5, LARGEUR_CHIFFRE, "droite")
+    intitule(p, m.colSoldeCompte, xSolde, yy, gras, 7.5, LARGEUR_CHIFFRE, "droite")
+  }
+
+  enTeteColonnes(page, y)
+  y -= HAUTEUR_ENTETE
+
+  const BAS_PAGE = 80
+  if (r.lignes.length === 0) {
+    y -= 15
+    ecrire(page, m.aucunMouvement, { x: G + 10, y, size: 9, font: normal, color: GRIS })
+    y -= 20
+  }
+
+  const largeurObjet = xMontant - LARGEUR_CHIFFRE - xObjet
+  for (const l of r.lignes) {
+    // L'objet passe sur deux lignes plutôt que d'être coupé : « Dépôt
+    // automatique à l'enregistrement du paiement » doit se lire en entier.
+    const lignesObjet = envelopper(l.objet || "—", normal, 7.5, largeurObjet).slice(0, 2)
+    const hLigne = lignesObjet.length > 1 ? 26 : 20
+    if (y - hLigne < BAS_PAGE + 40) {
+      page = doc.addPage([LARGEUR, HAUTEUR])
+      pages.push(page)
+      ecrire(page, `${c.nom}  ·  ${m.journalMouvements} (${r.etatAu})`, { x: G, y: 792, size: 8, font: normal, color: GRIS })
+      page.drawLine({ start: { x: G, y: 784 }, end: { x: G + 40, y: 784 }, thickness: 1.6, color: OR })
+      page.drawLine({ start: { x: G + 40, y: 784 }, end: { x: D, y: 784 }, thickness: 0.5, color: TRAIT })
+      y = 760
+      enTeteColonnes(page, y)
+      y -= HAUTEUR_ENTETE
+    }
+    page.drawRectangle({ x: G, y: y - hLigne, width: largeurTableau, height: hLigne, borderColor: TRAIT, borderWidth: 0.5 })
+    const yTexte = y - hLigne / 2 - 3.5
+    ecrire(page, l.date, { x: xDate, y: yTexte, size: 8, font: normal, color: GRIS })
+    ecrire(page, couper(l.clientNom, gras, 8, xType - xClient - 6), { x: xClient, y: yTexte, size: 8, font: gras, color: ENCRE })
+    ecrire(page, couper(m.typesCourts[l.type] ?? l.type, normal, 8, xObjet - xType - 6), { x: xType, y: yTexte, size: 8, font: normal, color: GRIS })
+    lignesObjet.forEach((t, i) => ecrire(page, t, { x: xObjet, y: lignesObjet.length > 1 ? y - 10.5 - i * 9 : yTexte, size: 7.5, font: normal, color: GRIS }))
+    droite(page, `${l.montantSigne < 0 ? "-" : "+"}${argent(Math.abs(l.montantSigne))}`, xMontant, yTexte, gras, 8.5, l.montantSigne < 0 ? ENCRE : MARINE)
+    droite(page, argent(l.soldeCompte), xSolde, yTexte, normal, 8.5, ENCRE)
+    y -= hLigne
+  }
+
+  // Les totaux : ce qui est entré, ce qui est sorti, ce qui reste.
+  if (y < BAS_PAGE + 90) {
+    page = doc.addPage([LARGEUR, HAUTEUR])
+    pages.push(page)
+    y = 760
+  }
+  y -= 18
+  const xLibelle = 430
+  droite(page, m.totalEntrees, xLibelle, y, normal, 9, GRIS)
+  droite(page, `+${argent(r.entrees)}`, xSolde, y, normal, 9, ENCRE)
+  y -= 15
+  droite(page, m.totalSorties, xLibelle, y, normal, 9, GRIS)
+  droite(page, `-${argent(r.sorties)}`, xSolde, y, normal, 9, ENCRE)
+  y -= 10
+  const hBandeau = 22
+  page.drawRectangle({ x: 300, y: y - hBandeau, width: D - 300, height: hBandeau, color: MARINE })
+  ecrire(page, m.soldeFinal, { x: 310, y: y - 14.5, size: 9, font: gras, color: BLANC })
+  droite(page, argent(r.solde), xSolde, y - 14.5, gras, 10, BLANC)
+  y -= hBandeau + 24
+
+  ecrire(page, m.responsabiliteRegistre, { x: G, y, size: 7.5, font: normal, color: GRIS })
+  ecrire(page, m.responsabiliteRegistre2, { x: G, y: y - 10, size: 7.5, font: normal, color: GRIS })
+
+  pages.forEach((p, i) => piedOfficiel(p, m.journalMouvements, c.nom, i + 1, pages.length, normal, gras))
   return doc.save()
 }

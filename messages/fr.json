@@ -465,6 +465,7 @@
       "actions": "Actions"
     },
     "filters": {
+      "toCollect": "À encaisser",
       "all": "Toutes",
       "draft": "Brouillons",
       "issued": "Émises",
@@ -515,7 +516,8 @@
       "deleteConfirm": "Oui, supprimer",
       "deleting": "Suppression…",
       "cancel": "Annuler"
-    }
+    },
+    "tabsLabel": "Factures par statut"
   },
   "Dashboard": {
     "title": "Tableau de bord",
@@ -1052,7 +1054,11 @@
     "reconciliationItemPlaceholder": "Chèque n° 1234 en circulation",
     "removeItem": "Retirer",
     "notes": "Notes",
-    "saveReconciliation": "Enregistrer le rapprochement"
+    "saveReconciliation": "Enregistrer le rapprochement",
+    "ledgerColVoucher": "Pièce",
+    "printMovement": "Imprimer la pièce de ce mouvement",
+    "printShort": "Imprimer",
+    "printLedger": "Imprimer la liste"
   },
   "Tasks": {
     "title": "Tâches",

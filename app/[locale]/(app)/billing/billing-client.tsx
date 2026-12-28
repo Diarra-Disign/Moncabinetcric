@@ -40,7 +40,27 @@ interface BillingClientProps {
   clients: ClientChoisissable[]
 }
 
-type Filtre = "all" | "draft" | "issued" | "partial" | "paid" | "overdue" | "cancelled"
+/**
+ * Les onglets de la liste, par statut.
+ *
+ * La liste complète s'allongeait à chaque facture : les factures soldées
+ * finissaient par cacher celles qui attendent encore de l'argent. L'écran
+ * s'ouvre donc sur « À encaisser » — émises, partiellement payées ou en
+ * retard —, et le reste se range dans son onglet.
+ */
+type Onglet = "toCollect" | "draft" | "paid" | "cancelled" | "all"
+
+const ONGLETS: Onglet[] = ["toCollect", "draft", "paid", "cancelled", "all"]
+
+const STATUTS_DE: Record<Onglet, FactureCabinet["statut"][] | null> = {
+  toCollect: ["issued", "partial", "overdue"],
+  draft: ["draft"],
+  paid: ["paid"],
+  cancelled: ["cancelled"],
+  all: null,
+}
+
+const dansOnglet = (f: FactureCabinet, o: Onglet) => STATUTS_DE[o]?.includes(f.statut) ?? true
 
 export function BillingClient({ factures, dossiers, clients }: BillingClientProps) {
   const t = useTranslations("Billing")
@@ -48,7 +68,7 @@ export function BillingClient({ factures, dossiers, clients }: BillingClientProp
   const routeur = useRouter()
 
   const [recherche, setRecherche] = React.useState("")
-  const [filtre, setFiltre] = React.useState<Filtre>("all")
+  const [onglet, setOnglet] = React.useState<Onglet>("toCollect")
   const [creation, setCreation] = React.useState(false)
   const [aConfirmer, setAConfirmer] = React.useState<FactureCabinet | null>(null)
   const [resultat, setResultat] = React.useState<{ ok: boolean; message: string } | null>(null)
@@ -76,18 +96,19 @@ export function BillingClient({ factures, dossiers, clients }: BillingClientProp
     retard: vivantes.filter((f) => f.statut === "overdue").reduce((s, f) => s + f.solde, 0),
   }
 
-  const filtrees = factures.filter((f) => {
+  // La recherche vaut pour tous les onglets : leurs compteurs disent combien
+  // de factures elle trouve dans chacun, sans avoir à les ouvrir.
+  const trouvees = factures.filter((f) => {
     const q = recherche.trim().toLowerCase()
-    const correspond =
+    return (
       q === "" ||
       f.numero.toLowerCase().includes(q) ||
       f.clientNom.toLowerCase().includes(q) ||
       (f.dossierReference ?? "").toLowerCase().includes(q) ||
       (f.description ?? "").toLowerCase().includes(q)
-    return correspond && (filtre === "all" || f.statut === filtre)
+    )
   })
-
-  const FILTRES: Filtre[] = ["all", "draft", "issued", "partial", "overdue", "paid", "cancelled"]
+  const filtrees = trouvees.filter((f) => dansOnglet(f, onglet))
 
   return (
     <div className="flex flex-col gap-6 pb-16">
@@ -136,9 +157,38 @@ export function BillingClient({ factures, dossiers, clients }: BillingClientProp
         ))}
       </div>
 
-      {/* ---- Recherche et filtres ---- */}
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="relative flex-1 min-w-64">
+      {/* ---- Onglets par statut, puis recherche ---- */}
+      <div className="flex flex-col gap-3">
+        <div role="tablist" aria-label={t("tabsLabel")} className="flex flex-wrap gap-1 border-b border-border">
+          {ONGLETS.map((o) => {
+            const actif = onglet === o
+            const nombre = trouvees.filter((f) => dansOnglet(f, o)).length
+            return (
+              <button
+                key={o}
+                type="button"
+                role="tab"
+                aria-selected={actif}
+                onClick={() => setOnglet(o)}
+                className={cn(
+                  "-mb-px inline-flex items-center gap-2 border-b-2 px-3 py-2 text-xs font-bold cursor-pointer transition-colors",
+                  actif ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {t(`filters.${o}`)}
+                <span
+                  className={cn(
+                    "rounded-full px-1.5 py-0.5 text-[10px] tabular-nums",
+                    actif ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+                  )}
+                >
+                  {nombre}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+        <label className="relative">
           <Search aria-hidden className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
             value={recherche}
@@ -147,23 +197,6 @@ export function BillingClient({ factures, dossiers, clients }: BillingClientProp
             className="w-full rounded-xl border border-border bg-background py-2 pl-9 pr-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           />
         </label>
-        <div className="flex flex-wrap gap-1.5">
-          {FILTRES.map((f) => (
-            <button
-              key={f}
-              type="button"
-              onClick={() => setFiltre(f)}
-              className={cn(
-                "rounded-lg px-3 py-1.5 text-[11px] font-bold cursor-pointer transition-colors",
-                filtre === f
-                  ? "bg-primary text-primary-foreground"
-                  : "border border-border text-muted-foreground hover:bg-muted"
-              )}
-            >
-              {t(`filters.${f}`)}
-            </button>
-          ))}
-        </div>
       </div>
 
       {/* ---- La liste ---- */}
