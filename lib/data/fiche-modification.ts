@@ -60,7 +60,44 @@ const COLONNES: Record<"client" | "lead", (keyof ChampsFiche)[]> = {
   ],
 }
 
+/**
+ * Les colonnes qui refusent NULL en base (`not null default ''`).
+ *
+ * Le formulaire envoie la fiche ENTIÈRE : un champ laissé vide arrive à chaque
+ * enregistrement. Rangé en NULL, il faisait rejeter TOUTE l'écriture (23502),
+ * et le consultant lisait « champs obligatoires manquants » sans savoir lequel.
+ * Pour ces colonnes, « pas renseigné » s'écrit donc '' — comme le fait déjà
+ * `fiche-creation.ts`.
+ */
+const JAMAIS_NULL: Record<"client" | "lead", (keyof ChampsFiche)[]> = {
+  client: ["phone", "citizenship", "residence", "program", "intake_motif"],
+  lead: ["phone", "notes", "visa_type"],
+}
+
 const NOM_TABLE = { client: "clients", lead: "leads" } as const
+
+/**
+ * Ce qui sera réellement écrit : les seules colonnes de la table, un vide
+ * rangé en NULL — sauf là où la base l'interdit.
+ */
+export function chargeDeModification(
+  type: "client" | "lead",
+  champs: ChampsFiche
+): Record<string, unknown> {
+  const permis = COLONNES[type]
+  const charge: Record<string, unknown> = {}
+  for (const [cle, valeur] of Object.entries(champs)) {
+    if (!permis.includes(cle as keyof ChampsFiche)) continue
+    if (valeur === undefined) continue
+    // Une chaîne vide vaut « pas renseigné » : la ranger en NULL est ce qui
+    // permet à lignesAdresse() de sauter la ligne au lieu d'en imprimer une
+    // vide sur le contrat.
+    const vide = typeof valeur === "string" && valeur.trim() === ""
+    if (!vide) charge[cle] = valeur
+    else charge[cle] = JAMAIS_NULL[type].includes(cle as keyof ChampsFiche) ? "" : null
+  }
+  return charge
+}
 
 /**
  * Applique les modifications et les consigne.
@@ -80,16 +117,7 @@ export async function modifierFiche(
   try {
     const table = NOM_TABLE[type]
 
-    const permis = COLONNES[type]
-    const charge: Record<string, unknown> = {}
-    for (const [cle, valeur] of Object.entries(champs)) {
-      if (!permis.includes(cle as keyof ChampsFiche)) continue
-      if (valeur === undefined) continue
-      // Une chaîne vide vaut « pas renseigné » : la ranger en NULL est ce qui
-      // permet à lignesAdresse() de sauter la ligne au lieu d'en imprimer une
-      // vide sur le contrat.
-      charge[cle] = typeof valeur === "string" && valeur.trim() === "" ? null : valeur
-    }
+    const charge = chargeDeModification(type, champs)
 
     // Le nom d'affichage suit le prénom et le nom : il est lu par la recherche,
     // les listes et les documents. Le laisser figé afficherait l'ancien nom
