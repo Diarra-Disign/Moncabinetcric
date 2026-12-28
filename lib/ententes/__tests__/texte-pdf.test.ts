@@ -107,3 +107,26 @@ test("couper : mesure APRÈS translittération", () => {
   // sera écrit : mesurer le premier abrégerait pour rien.
   assert.equal(couper("Nguyễn", police, 10, LARGEUR_10_CARACTERES), "Nguyen")
 })
+
+// L'apostrophe COURBE est celle d'un texte français saisi au clavier ou collé
+// depuis un traitement de texte. WinAnsi la connaît (0x91, 0x92) ; la liste
+// qui la déclarait contenait pourtant deux apostrophes DROITES, et chaque
+// « l’article », « d’immigration » d'un contrat s'imprimait « l?article ».
+test("sur() garde les apostrophes et guillemets courbes, sans « ? »", () => {
+  assert.equal(sur("l’article d’immigration"), "l’article d’immigration")
+  assert.equal(sur("‘citation’"), "‘citation’")
+  assert.equal(sur("“bonjour”"), "“bonjour”")
+  assert.equal(sur("l'article"), "l'article")
+})
+
+// Les cases et l'avertissement des modèles d'entente s'imprimaient « ? » en
+// tête de section. Le sens doit survivre, et rien d'invisible ne doit
+// devenir visible.
+test("sur() traduit les symboles des modèles d'entente au lieu de « ? »", () => {
+  assert.equal(sur("☑ SERVICE INCLUS"), "[X] SERVICE INCLUS")
+  assert.equal(sur("☐ Oui/Yes ☐ Non/No"), "[ ] Oui/Yes [ ] Non/No")
+  assert.equal(sur("⚠️ AVERTISSEMENTS"), "(!) AVERTISSEMENTS")
+  assert.equal(sur("a​b"), "ab")
+  assert.equal(sur("150 $"), "150 $")
+  assert.equal(sur("أحمد").includes("?"), true)
+})

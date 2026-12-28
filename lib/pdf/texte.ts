@@ -44,14 +44,31 @@ const EQUIVALENTS: Record<string, string> = {
   // déduit — mais WinAnsi ne le connaît pas. Sans cette ligne, « Déjà réglé »
   // s'imprimait « ?300,00 $ » sur chaque reçu.
   "−": "-",
+  // Les symboles des modèles d'entente. Les cases « ☑ » (36 dans les seuls
+  // modèles du système) et « ☐ », l'avertissement « ⚠ », les flèches : aucun
+  // n'existe en WinAnsi, et chacun s'imprimait « ? » en tête de section — sur
+  // le brouillon comme sur le contrat signé. On garde le SENS, avec ce que la
+  // police standard sait écrire.
+  "☑": "[X]", "☒": "[X]", "✓": "[X]", "✔": "[X]", "✅": "[X]", "☐": "[ ]",
+  "⚠": "(!)", "←": "<-", "→": "->", "▪": "•", "■": "•", "●": "•", "─": "-",
+  // Invisibles : le sélecteur de variante qui suit « ⚠️ », l'espace de
+  // largeur nulle, l'espace fine insécable de la typographie française.
+  "️": "", "​": "", " ": " ",
 }
 
 /**
  * Les vingt-sept caractères que WinAnsi loge entre 0x80 et 0x9F, hors du
  * latin-1 : sans cette liste, l'apostrophe courbe et le tiret cadratin
  * — fréquents dans un texte français — seraient translittérés pour rien.
+ *
+ * LES APOSTROPHES COURBES SONT ÉCRITES EN CODES (‘, ’), et pas
+ * telles quelles. Écrites telles quelles, elles étaient devenues deux
+ * apostrophes DROITES — un éditeur ou un copier-coller les avait redressées —
+ * et l'apostrophe courbe, celle de tout texte français saisi, s'imprimait
+ * « ? » sur chaque contrat. Une apostrophe droite et une courbe se
+ * ressemblent trop à l'écran pour qu'on s'en aperçoive à la relecture.
  */
-const WINANSI_SUP = new Set("€‚ƒ„…†‡ˆ‰Š‹ŒŽ''“”•–—˜™š›œžŸ")
+const WINANSI_SUP = new Set("€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ")
 
 const encodable = (c: string) => {
   const n = c.codePointAt(0) ?? 0
@@ -62,7 +79,9 @@ export function sur(texte: string): string {
   let sortie = ""
   for (const c of texte) {
     if (encodable(c)) { sortie += c; continue }
-    if (EQUIVALENTS[c]) { sortie += EQUIVALENTS[c]; continue }
+    // `!== undefined` et non un test de vérité : un équivalent VIDE (un
+    // caractère invisible qu'on retire) est une réponse, pas une absence.
+    if (EQUIVALENTS[c] !== undefined) { sortie += EQUIVALENTS[c]; continue }
     // « ễ » se décompose en « e » suivi de deux marques : on garde la base.
     const base = [...c.normalize("NFD")].filter((d) => encodable(d)).join("")
     sortie += base || "?"
