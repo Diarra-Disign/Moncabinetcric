@@ -1,4 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["yul1"]
+  "regions": ["yul1"],
+  "installCommand": "pnpm install --modules-dir=node_modules"
 }
