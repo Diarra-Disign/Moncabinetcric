@@ -4,7 +4,7 @@ import * as React from "react"
 import { useTranslations, useLocale } from "next-intl"
 import { useRouter } from "@/i18n/routing"
 import {
-  Landmark, Plus, Eye, Lock, AlertTriangle, X, Trash2, CheckCircle2, Scale,
+  Landmark, Plus, Eye, Lock, AlertTriangle, X, Trash2, CheckCircle2, Scale, Printer,
 } from "lucide-react"
 import type { RegistreFideicommis, RapprochementVue, EcartRapprochement } from "@/lib/data/trust"
 import {
@@ -322,7 +322,19 @@ export function FideicommisClient({
 
       {/* ---- Le registre ---- */}
       <section className="rounded-2xl border border-border bg-card p-5">
-        <h2 className="text-sm font-black text-foreground">{t("ledgerTitle")}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-black text-foreground">{t("ledgerTitle")}</h2>
+          {registre.mouvements.length > 0 && (
+            <a
+              href={`/api/fideicommis/mouvements/pdf?lang=${locale}`}
+              target="_blank"
+              rel="noopener"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-[11px] font-bold text-foreground hover:bg-muted"
+            >
+              <Printer aria-hidden className="h-3.5 w-3.5" /> {t("printLedger")}
+            </a>
+          )}
+        </div>
         {registre.mouvements.length === 0 ? (
           <p className="mt-3 rounded-xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
             {t("noLedgerEntries")}
@@ -337,6 +349,7 @@ export function FideicommisClient({
                   <th className="py-2 pr-3 font-bold">{t("ledgerColMovement")}</th>
                   <th className="py-2 pr-3 font-bold">{t("ledgerColMemo")}</th>
                   <th className="py-2 pl-3 text-right font-bold">{t("ledgerColAmount")}</th>
+                  <th className="py-2 pl-3 text-right font-bold">{t("ledgerColVoucher")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -357,6 +370,19 @@ export function FideicommisClient({
                         m.montantSigne < 0 ? "text-error-strong" : "text-success-strong"
                       )}>
                         {m.montantSigne < 0 ? "−" : "+"}{argent(m.montant)}
+                      </td>
+                      <td className="py-2.5 pl-3 text-right">
+                        {/* La pièce d'UN mouvement, à classer ou à remettre :
+                            le registre mensuel, lui, résume tout un mois. */}
+                        <a
+                          href={`/api/fideicommis/mouvements/${m.id}/pdf?lang=${locale}`}
+                          target="_blank"
+                          rel="noopener"
+                          title={t("printMovement")}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-[11px] font-bold text-foreground hover:bg-muted"
+                        >
+                          <Printer aria-hidden className="h-3.5 w-3.5" /> {t("printShort")}
+                        </a>
                       </td>
                     </tr>
                   )

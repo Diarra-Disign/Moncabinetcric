@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useLocale } from "next-intl"
 import { cn } from "@/lib/utils"
 import { 
   FolderOpen, 
@@ -38,10 +39,12 @@ import {
 } from "lucide-react"
 import { Link, useRouter } from "@/i18n/routing"
 import { Matter } from "@/lib/data/types"
-import { dossiersDuClient } from "@/lib/data/dossier-navigation"
+import { dossiersDuClient, referenceNue } from "@/lib/data/dossier-navigation"
 import { PageHeader } from "@/components/app-shell/page-header"
 import { useFirm } from "@/components/app-shell/firm-provider"
-import { createMatter } from "@/lib/data/actions"
+import { creerDossierPourClient } from "@/lib/data/matter-creation"
+import { PROGRAM_GROUPS, programmeDuCatalogue } from "@/lib/data/services-immigration"
+import { SelecteurClient, type ClientChoisissable } from "@/components/clients/selecteur-client"
 
 import { SideSheetDrawer } from "@/components/ui/side-sheet-drawer"
 
@@ -55,8 +58,11 @@ interface MattersClientProps {
     table: Record<string, string>
     statusLabels: Record<string, string>
     widgets: Record<string, string>
+    newMatterModal: Record<string, string>
   }
   initialMatters: Matter[]
+  /** Les clients du cabinet, pour rattacher le nouveau dossier à une fiche. */
+  clients: ClientChoisissable[]
   /**
    * Client sur lequel la liste est restreinte, quand on arrive depuis sa
    * fiche (`/matters?client=…`). Il vient de l'URL, donc il survit à une
@@ -83,9 +89,10 @@ function StatutPastille({ statut }: { statut: string }) {
   )
 }
 
-export function MattersClient({ t, initialMatters, clientFiltre = null }: MattersClientProps) {
+export function MattersClient({ t, initialMatters, clients, clientFiltre = null }: MattersClientProps) {
   const router = useRouter()
-  const [matters, setMatters] = React.useState<Matter[]>(initialMatters)
+  const locale = useLocale()
+  const [matters] = React.useState<Matter[]>(initialMatters)
   /**
    * LES DOSSIERS QUE CETTE PAGE A LE DROIT DE MONTRER.
    *
@@ -120,9 +127,14 @@ export function MattersClient({ t, initialMatters, clientFiltre = null }: Matter
   // avec succès et synchronisé sur le Registre CICC » sans rien enregistrer,
   // et attribuait le dossier à un numéro de permis inventé. Il écrit
   // maintenant en base, et le titulaire vient du profil du cabinet.
+  //
+  // Le dossier naît désormais d'un client EXISTANT, par le même chemin que
+  // depuis l'écran Clients (`creerDossierPourClient`) : rattaché à sa fiche,
+  // numéroté par le cabinet. Arrivé depuis un client, il est déjà choisi.
   const firm = useFirm()
-  const [nouveauClient, setNouveauClient] = React.useState("")
-  const [nouveauProgramme, setNouveauProgramme] = React.useState("Résidence permanente (PEQ Québec)")
+  const clientDuFiltre = clientFiltre ? clients.find((c) => c.id === clientFiltre.id) ?? null : null
+  const [nouveauClient, setNouveauClient] = React.useState<ClientChoisissable | null>(clientDuFiltre)
+  const [nouveauProgramme, setNouveauProgramme] = React.useState("")
   const [creationEnCours, setCreationEnCours] = React.useState(false)
   const [erreurCreation, setErreurCreation] = React.useState<string | null>(null)
 
@@ -471,8 +483,8 @@ export function MattersClient({ t, initialMatters, clientFiltre = null }: Matter
                   <FolderOpen className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-black text-foreground">Ouverture d&apos;un Nouveau Dossier CICC</h3>
-                  <p className="text-xs text-muted-foreground font-medium">Initialisez un mandat client et générez la checklist IRCC.</p>
+                  <h3 className="text-lg font-black text-foreground">{t.newMatterModal.title}</h3>
+                  <p className="text-xs text-muted-foreground font-medium">{t.newMatterModal.subtitle}</p>
                 </div>
               </div>
               <button 
@@ -487,25 +499,25 @@ export function MattersClient({ t, initialMatters, clientFiltre = null }: Matter
             <form
               onSubmit={async (e) => {
                 e.preventDefault()
-                if (!nouveauClient.trim() || creationEnCours) return
+                if (!nouveauClient || !nouveauProgramme || creationEnCours) return
                 setCreationEnCours(true)
                 setErreurCreation(null)
                 try {
-                  const cree = await createMatter({
-                    clientName: nouveauClient.trim(),
-                    program: nouveauProgramme,
-                    openedDate: new Date().toISOString().split("T")[0],
-                    deadline: "",
-                    rcic: firm.rcicName,
-                    status: "pending",
-                  })
-                  setMatters(prev => [cree, ...prev])
+                  const fd = new FormData()
+                  fd.set("clientId", nouveauClient.id)
+                  fd.set("serviceType", programmeDuCatalogue(nouveauProgramme)?.typeDossier ?? "Autre")
+                  fd.set("program", nouveauProgramme)
+                  fd.set("locale", locale)
+                  const r = await creerDossierPourClient(fd)
+                  if (!r.ok || !r.reference) {
+                    setErreurCreation(r.message)
+                    return
+                  }
                   setIsNewModalOpen(false)
-                  setNouveauClient("")
-                  showToast(`Dossier ${cree.id} ouvert pour ${cree.clientName}.`)
-                  router.refresh()
-                } catch (err) {
-                  setErreurCreation(err instanceof Error ? err.message : "L'enregistrement a échoué.")
+                  showToast(r.message)
+                  // Même chemin qu'après une ouverture depuis Clients : le
+                  // consultant arrive dans le dossier qu'il vient de créer.
+                  router.push(`/matters/${referenceNue(r.reference)}`)
                 } finally {
                   setCreationEnCours(false)
                 }
@@ -513,37 +525,41 @@ export function MattersClient({ t, initialMatters, clientFiltre = null }: Matter
               className="p-6 space-y-4"
             >
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-extrabold text-muted-foreground uppercase tracking-wider">Nom du Client / Raison Sociale</label>
-                <input
-                  type="text"
-                  required
-                  value={nouveauClient}
-                  onChange={(e) => setNouveauClient(e.target.value)}
-                  placeholder="Nom complet du client, ou raison sociale"
-                  className="w-full h-12 px-4 text-xs sm:text-sm font-bold rounded-2xl bg-muted/60 border border-border focus:bg-card focus:border-primary focus:outline-none"
+                <label htmlFor="nouveau-dossier-client" className="text-xs font-extrabold text-muted-foreground uppercase tracking-wider">{t.newMatterModal.client}</label>
+                <SelecteurClient
+                  id="nouveau-dossier-client"
+                  clients={clients}
+                  valeur={nouveauClient}
+                  onChange={setNouveauClient}
                 />
+                <p className="text-xs text-muted-foreground">
+                  {t.newMatterModal.clientHint}{" "}
+                  <Link href="/clients" className="font-bold text-primary hover:underline">{t.newMatterModal.createClient}</Link>
+                </p>
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-extrabold text-muted-foreground uppercase tracking-wider">Programme d&apos;Immigration Requis</label>
+                <label htmlFor="nouveau-dossier-programme" className="text-xs font-extrabold text-muted-foreground uppercase tracking-wider">{t.newMatterModal.program}</label>
                 <select
+                  id="nouveau-dossier-programme"
+                  required
                   value={nouveauProgramme}
                   onChange={(e) => setNouveauProgramme(e.target.value)}
                   className="w-full h-12 px-4 text-xs sm:text-sm font-bold rounded-2xl bg-muted/60 border border-border focus:bg-card focus:border-primary focus:outline-none"
                 >
-                  <option value="PEQ">Résidence Permanente (PEQ Québec)</option>
-                  <option value="EE">Entrée Express (Catégorie Santé / Tech)</option>
-                  <option value="VTR">Visa de Visiteur (VTR / TRV)</option>
-                  <option value="SUPER_VISA">Super Visa (Parents & Grands-Parents)</option>
-                  <option value="PTO">Permis de Travail Ouvert (PTO / Mobilité Francophone)</option>
-                  <option value="EIMT">Permis de Travail / EIMT Volet Talent</option>
-                  <option value="CAQ">Permis d&apos;études & CAQ Québec</option>
-                  <option value="Parrainage">Parrainage Familial / Époux & Conjoint de fait</option>
+                  <option value="">{t.newMatterModal.programPlaceholder}</option>
+                  {PROGRAM_GROUPS.map((g) => (
+                    <optgroup key={g.label} label={g.label}>
+                      {g.options.map((o) => (
+                        <option key={o.value} value={o.value}>{o.label}</option>
+                      ))}
+                    </optgroup>
+                  ))}
                 </select>
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-extrabold text-muted-foreground uppercase tracking-wider">CRIC responsable</label>
+                <label className="text-xs font-extrabold text-muted-foreground uppercase tracking-wider">{t.newMatterModal.rcic}</label>
                 {/* Ce champ affichait « Adama Diarra (RCIC #R512345) », un
                     numéro de permis inventé porté au nom du titulaire. Il est
                     lu du profil du cabinet, et n'affiche rien s'il n'y est
@@ -554,8 +570,8 @@ export function MattersClient({ t, initialMatters, clientFiltre = null }: Matter
                   readOnly
                   value={
                     firm.rcicName
-                      ? `${firm.rcicName}${firm.rcicNumber ? ` (permis CICC #${firm.rcicNumber})` : ""}`
-                      : "Titulaire non renseigné — complétez le profil du cabinet"
+                      ? `${firm.rcicName}${firm.rcicNumber ? ` (${t.newMatterModal.rcicLicense} #${firm.rcicNumber})` : ""}`
+                      : t.newMatterModal.rcicMissing
                   }
                   className="w-full h-12 px-4 text-xs font-bold rounded-2xl bg-muted border border-border text-muted-foreground"
                 />
@@ -573,15 +589,15 @@ export function MattersClient({ t, initialMatters, clientFiltre = null }: Matter
                   onClick={() => setIsNewModalOpen(false)}
                   className="px-4 py-2.5 text-xs font-bold text-muted-foreground hover:text-foreground"
                 >
-                  Annuler
+                  {t.newMatterModal.cancel}
                 </button>
                 <button
                   type="submit"
-                  disabled={creationEnCours || !nouveauClient.trim()}
+                  disabled={creationEnCours || !nouveauClient || !nouveauProgramme}
                   className="inline-flex items-center gap-2 rounded-xl bg-primary hover:bg-primary text-primary-foreground px-6 py-3 text-xs sm:text-sm font-bold shadow-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>{creationEnCours ? "Enregistrement…" : "Créer le dossier"}</span>
+                  <span>{creationEnCours ? t.newMatterModal.saving : t.newMatterModal.submit}</span>
                 </button>
               </div>
             </form>

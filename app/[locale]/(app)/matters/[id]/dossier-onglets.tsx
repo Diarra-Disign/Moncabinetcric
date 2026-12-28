@@ -34,6 +34,7 @@ import { useLocale } from "next-intl"
 import { libelleStatut, tonStatut } from "@/lib/invoices/statuts"
 import { creerFacture, emettreFacture, supprimerFacture, annulerFacture, envoyerFactureAuClient, envoyerRecuAuClient, modifierFacture, lignesDeFacture } from "@/lib/data/invoice-actions"
 import { SubmissionLetterBuilder } from "@/components/matters/submission-letter-builder"
+import { EncaissementFactures } from "@/components/matters/encaissement-factures"
 
 /**
  * Le dossier client, en onglets.
@@ -1396,6 +1397,10 @@ export function DossierOnglets({
       {/* ------------------------------------------------------------ */}
       {onglet === "paiements" && (
         <div className="space-y-4">
+          {clientId && (
+            <EncaissementFactures factures={d.facturesAEncaisser} clientId={clientId} matterId={matterId} />
+          )}
+
           <form action={lancer(enregistrerPaiement)} className="rounded-2xl border border-border bg-card p-5">
             <input type="hidden" name="clientId" value={clientId ?? ""} />
             <input type="hidden" name="matterId" value={matterId} />

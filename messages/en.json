@@ -379,6 +379,21 @@
       "workShare": "Work Permits & LMIA",
       "studyShare": "Study Permits & CAQ",
       "appealShare": "Sponsorships & Appeals"
+    },
+    "newMatterModal": {
+      "title": "Open a new matter",
+      "subtitle": "Link the mandate to the client's record: the program's documents and deadlines are set up automatically.",
+      "client": "Client",
+      "clientHint": "The client has no record yet?",
+      "createClient": "Create one in Clients",
+      "program": "Immigration program",
+      "programPlaceholder": "Choose a program…",
+      "rcic": "Responsible RCIC",
+      "rcicLicense": "CICC licence",
+      "rcicMissing": "Licence holder not set — complete the firm profile",
+      "cancel": "Cancel",
+      "saving": "Opening…",
+      "submit": "Create matter"
     }
   },
   "Clients": {
@@ -432,10 +447,6 @@
     "subtitle": "Every invoice in the firm, across all matters.",
     "searchPlaceholder": "Search a number, a client or a matter…",
     "newInvoice": "New invoice",
-    "chooseMatterTitle": "Which matter?",
-    "chooseMatterWhy": "An invoice always belongs to a matter: the matter carries the client, the program and the applicable taxes. Pick one and you will be taken to its Billing tab.",
-    "chooseMatterSearch": "Search a matter or a client…",
-    "noMatter": "No matter in this firm yet. Create one from the Matters screen.",
     "overview": {
       "billed": "Total billed",
       "collected": "Collected",
@@ -454,6 +465,7 @@
       "actions": "Actions"
     },
     "filters": {
+      "toCollect": "To collect",
       "all": "All",
       "draft": "Drafts",
       "issued": "Issued",
@@ -472,7 +484,40 @@
     "confirm": {
       "action": "You are about to send this invoice to the client.",
       "draftWarning": "The invoice will be issued at the same time: its number and amount will then be locked."
-    }
+    },
+    "newInvoiceModal": {
+      "title": "New invoice",
+      "subtitle": "Choose the client and the service billed. The matter is optional.",
+      "close": "Close",
+      "client": "Client",
+      "service": "Service",
+      "servicePlaceholder": "Choose a service from the catalogue…",
+      "description": "Label on the invoice",
+      "descriptionPlaceholder": "E.g. Initial assessment consultation",
+      "amount": "Amount (before taxes)",
+      "taxable": "Taxable",
+      "dueOn": "Payment due date",
+      "matter": "Matter (optional)",
+      "matterNone": "No matter",
+      "noMatterForClient": "This client has no matter",
+      "draftNote": "The invoice is created as a draft. Taxes follow the firm's rates; you then send it to the client from the list.",
+      "cancel": "Cancel",
+      "saving": "Creating…",
+      "submit": "Create invoice"
+    },
+    "draftActions": {
+      "attach": "Attach to a matter",
+      "chooseMatter": "Choose a matter…",
+      "attachConfirm": "Attach",
+      "saving": "Saving…",
+      "noMatter": "This client has no matter yet.",
+      "delete": "Delete",
+      "deleteQuestion": "Permanently delete this draft?",
+      "deleteConfirm": "Yes, delete",
+      "deleting": "Deleting…",
+      "cancel": "Cancel"
+    },
+    "tabsLabel": "Invoices by status"
   },
   "Dashboard": {
     "title": "Dashboard",
@@ -1009,7 +1054,11 @@
     "reconciliationItemPlaceholder": "Outstanding cheque #1234",
     "removeItem": "Remove",
     "notes": "Notes",
-    "saveReconciliation": "Save reconciliation"
+    "saveReconciliation": "Save reconciliation",
+    "ledgerColVoucher": "Voucher",
+    "printMovement": "Print this movement voucher",
+    "printShort": "Print",
+    "printLedger": "Print the list"
   },
   "Tasks": {
     "title": "Tasks",
@@ -1056,5 +1105,42 @@
     "roleReadonly": "Read-only",
     "overdue": "Overdue",
     "today": "Today"
+  },
+  "SelecteurClient": {
+    "placeholder": "Type the client's name, email or file number…",
+    "change": "Change",
+    "noClients": "No clients recorded yet.",
+    "noMatch": "No client matches this search."
+  },
+  "Encaissement": {
+    "title": "Invoices to collect",
+    "subtitle": "Every issued invoice of this client still awaiting payment, whatever its matter. Check the ones that were paid: each receipt is produced at once, listing its services.",
+    "empty": "No issued invoice is awaiting payment for this client.",
+    "balance": "Balance",
+    "noMatter": "No matter",
+    "alreadyPaid": "already paid",
+    "full": "Paid in full ({montant})",
+    "partial": "Partial payment (instalment)",
+    "amountReceived": "Amount received",
+    "overBalance": "Exceeds the balance",
+    "date": "Payment date",
+    "method": "Method",
+    "reference": "Reference",
+    "referencePlaceholder": "transaction no.",
+    "destination": "Destination account — required",
+    "trust": "Trust",
+    "business": "Business account",
+    "nothingChecked": "Check at least one invoice.",
+    "summary": "{n, plural, one {# invoice} other {# invoices}} · {total} to collect",
+    "saving": "Saving…",
+    "submit": "Mark as paid",
+    "methods": {
+      "interac": "Interac e-Transfer",
+      "bank_transfer": "Bank transfer",
+      "card": "Card",
+      "cheque": "Cheque",
+      "cash": "Cash",
+      "other": "Other"
+    }
   }
 }

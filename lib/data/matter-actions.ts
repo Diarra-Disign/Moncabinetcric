@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { getSessionSupabase, getCurrentMember } from "@/lib/supabase/session"
 import { messageErreur } from "@/lib/data/erreurs"
+import { planEncaissement, type DemandeEncaissement } from "@/lib/invoices/encaissement"
 
 /**
  * Actions du dossier client.
@@ -213,6 +214,98 @@ export async function enregistrerPaiement(formData: FormData): Promise<Resultat>
         destination === "trust"
           ? `${montant.toFixed(2)} $ enregistrés au compte en fidéicommis.`
           : `${montant.toFixed(2)} $ enregistrés au compte de l'entreprise.`,
+    }
+  } catch (e) {
+    return { ok: false, message: messageErreur(e) }
+  }
+}
+
+/**
+ * Encaisse une ou plusieurs factures émises du client, chacune en tout ou par
+ * tranche.
+ *
+ * Un paiement par facture : c'est lui qui porte le reçu, et un reçu qui atteste
+ * UNE facture se relit sans ambiguïté — surtout quand elle se règle en trois
+ * tranches. Les factures sont relues en base, sous la RLS de la session : les
+ * soldes viennent de la base, jamais de l'écran, et une facture d'un autre
+ * client n'est pas trouvée.
+ */
+export async function encaisserFactures(formData: FormData): Promise<Resultat> {
+  try {
+    const membre = await moi()
+    const sb = await getSessionSupabase()
+
+    const clientId = String(formData.get("clientId") ?? "").trim()
+    const matterId = String(formData.get("matterId") ?? "").trim()
+    const destination = String(formData.get("destination") ?? "")
+    if (!clientId) return { ok: false, message: "Rattachez ce dossier à un client avant d'encaisser." }
+    if (!["trust", "business"].includes(destination)) {
+      return { ok: false, message: "Indiquez où les fonds ont été déposés : fidéicommis ou compte de l'entreprise." }
+    }
+
+    let demandes: DemandeEncaissement[] = []
+    try {
+      demandes = JSON.parse(String(formData.get("demandes") ?? "[]"))
+    } catch {
+      return { ok: false, message: "La sélection des factures est illisible." }
+    }
+
+    const { data, error: eLecture } = await sb
+      .rpc("firm_invoices_view", { f_id: membre.firmId })
+      .eq("client_id", clientId)
+    if (eLecture) return { ok: false, message: lisible(eLecture) }
+
+    const lignes = (data ?? []) as Record<string, unknown>[]
+    const dossierParFacture = new Map(lignes.map((r) => [String(r.id), r.matter_id ? String(r.matter_id) : null]))
+    const plan = planEncaissement(
+      lignes.map((r) => ({
+        id: String(r.id),
+        numero: String(r.invoice_number ?? ""),
+        description: null,
+        dossierReference: null,
+        montant: Number(r.amount ?? 0),
+        regle: Number(r.paid_amount ?? 0),
+        solde: Number(r.balance ?? 0),
+        statut: String(r.status ?? "draft"),
+        date: String(r.date ?? ""),
+      })),
+      demandes
+    )
+    if (!plan.ok) return { ok: false, message: plan.message }
+
+    const commun = {
+      firm_id: membre.firmId,
+      client_id: clientId,
+      paid_on: String(formData.get("date") ?? "") || new Date().toISOString().slice(0, 10),
+      method: String(formData.get("methode") ?? "other"),
+      reference: String(formData.get("reference") ?? "") || null,
+      destination,
+      recorded_by: membre.profileId,
+    }
+
+    // Une seule insertion pour toutes les factures : ou tout passe, ou rien.
+    // Deux paiements sur trois enregistrés laisseraient un client à moitié
+    // soldé, et rien à l'écran pour le dire.
+    const { error } = await sb.from("payments").insert(
+      plan.paiements.map((p) => ({
+        ...commun,
+        invoice_id: p.invoiceId,
+        // Le paiement suit le dossier de SA facture — pas celui où l'on se
+        // trouve — sans quoi il gonflerait les finances du mauvais dossier.
+        matter_id: dossierParFacture.get(p.invoiceId) ?? (matterId || null),
+        amount: p.montant,
+        notes: p.partiel ? "Paiement partiel (tranche)" : null,
+      }))
+    )
+    if (error) return { ok: false, message: lisible(error) }
+
+    revalidatePath("/[locale]/matters/[id]", "page")
+    revalidatePath("/[locale]/billing", "page")
+    const total = plan.paiements.reduce((s, p) => s + p.montant, 0)
+    const n = plan.paiements.length
+    return {
+      ok: true,
+      message: `${n} paiement${n > 1 ? "s" : ""} enregistré${n > 1 ? "s" : ""} (${total.toFixed(2)} $). ${n > 1 ? "Les reçus sont prêts" : "Le reçu est prêt"} ci-dessous.`,
     }
   } catch (e) {
     return { ok: false, message: messageErreur(e) }

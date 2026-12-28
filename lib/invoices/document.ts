@@ -1,7 +1,7 @@
 import "server-only"
 
 import type { SupabaseClient } from "@supabase/supabase-js"
-import { facturePdf, recuPdf, type LanguePdf } from "./pdf"
+import { facturePdf, recuPdf, type LanguePdf, type LignePdf } from "./pdf"
 
 /**
  * La langue du document.
@@ -136,12 +136,23 @@ export async function pdfDeRecu(sb: SupabaseClient, id: string, langue: LanguePd
   let factureNumero = ""
   let factureTotal = 0
   let dejaRegle = 0
+  let services: LignePdf[] = []
   if (p.invoice_id) {
-    const [{ data: f }, { data: totaux }, { data: regle }] = await Promise.all([
+    const [{ data: f }, { data: totaux }, { data: regle }, { data: lignes }] = await Promise.all([
       sb.from("invoices").select("invoice_number").eq("id", String(p.invoice_id)).maybeSingle(),
       sb.rpc("invoice_totals", { p_invoice_id: String(p.invoice_id) }),
       sb.rpc("invoice_paid_amount", { i_id: String(p.invoice_id) }),
+      sb.from("invoice_lines")
+        .select("description, quantity, unit_price, taxable")
+        .eq("invoice_id", String(p.invoice_id))
+        .order("position"),
     ])
+    services = (lignes ?? []).map((l) => ({
+      description: String(l.description ?? ""),
+      quantite: Number(l.quantity ?? 1),
+      prixUnitaire: Number(l.unit_price ?? 0),
+      taxable: l.taxable !== false,
+    }))
     factureNumero = String((f as { invoice_number?: string } | null)?.invoice_number ?? "")
     const t = (Array.isArray(totaux) ? totaux[0] : totaux) ?? { total: 0 }
     factureTotal = Number(t.total ?? 0)
@@ -175,6 +186,7 @@ export async function pdfDeRecu(sb: SupabaseClient, id: string, langue: LanguePd
       factureTotal,
       dejaRegle,
       enFideicommis: p.destination === "trust",
+      services,
       langue,
     },
     {

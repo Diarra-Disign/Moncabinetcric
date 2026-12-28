@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server"
 import { MattersClient } from "./matters-client"
-import { getMatters, getClientById } from "@/lib/data"
+import { getMatters, getClientById, getClients } from "@/lib/data"
+import { versClientChoisissable } from "@/lib/data/recherche-client"
 
 /**
  * `?client=<identifiant>` restreint la liste aux dossiers d'un client.
@@ -19,9 +20,10 @@ export default async function MattersPage({
 }) {
   const tMatters = await getTranslations("Matters")
   const { client: clientDemande } = await searchParams
-  const [initialMatters, clientCible] = await Promise.all([
+  const [initialMatters, clientCible, clients] = await Promise.all([
     getMatters(),
     clientDemande ? getClientById(clientDemande) : Promise.resolve(undefined),
+    getClients(),
   ])
 
   const translations = {
@@ -74,12 +76,28 @@ export default async function MattersPage({
       studyShare: tMatters("widgets.studyShare"),
       appealShare: tMatters("widgets.appealShare"),
     },
+    newMatterModal: {
+      title: tMatters("newMatterModal.title"),
+      subtitle: tMatters("newMatterModal.subtitle"),
+      client: tMatters("newMatterModal.client"),
+      clientHint: tMatters("newMatterModal.clientHint"),
+      createClient: tMatters("newMatterModal.createClient"),
+      program: tMatters("newMatterModal.program"),
+      programPlaceholder: tMatters("newMatterModal.programPlaceholder"),
+      rcic: tMatters("newMatterModal.rcic"),
+      rcicLicense: tMatters("newMatterModal.rcicLicense"),
+      rcicMissing: tMatters("newMatterModal.rcicMissing"),
+      cancel: tMatters("newMatterModal.cancel"),
+      saving: tMatters("newMatterModal.saving"),
+      submit: tMatters("newMatterModal.submit"),
+    },
   }
 
   return (
     <MattersClient
       t={translations}
       initialMatters={initialMatters}
+      clients={clients.map(versClientChoisissable)}
       clientFiltre={clientCible ? { id: clientCible.id, nom: clientCible.name } : null}
     />
   )
